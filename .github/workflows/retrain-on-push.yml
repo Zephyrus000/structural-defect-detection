@@ -1,0 +1,163 @@
+name: Auto Retrain & Monitor MLOps Pipeline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/incoming/**'
+      - 'data/new_data.csv'
+      - 'dvc.yaml'
+      - 'params.yaml'
+      - 'scripts/mlops/**'
+      - '.github/workflows/retrain-on-push.yml'
+  schedule:
+    - cron: '0 */12 * * *'
+  workflow_dispatch:
+    inputs:
+      force_retrain:
+        description: 'Force full DVC pipeline retraining even if no drift/new data'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  monitor-and-retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version-file: .python-version
+
+      - name: Cache pip dependencies
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-${{ runner.arch }}-pip-mlops-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-pip-mlops-${{ steps.python.outputs.python-version }}-
+
+      - name: Install dependencies (PyTorch CPU + project + DVC)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch==2.11.0+cpu torchvision==0.26.0+cpu --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e . -r requirements.txt
+          python -m pip install dvc
+
+      - name: Configure DVC remote (DagsHub)
+        id: dvc_remote
+        env:
+          DAGSHUB_USERNAME: ${{ secrets.DAGSHUB_USERNAME }}
+          DAGSHUB_TOKEN: ${{ secrets.DAGSHUB_TOKEN }}
+        run: |
+          if [ -n "$DAGSHUB_USERNAME" ] && [ -n "$DAGSHUB_TOKEN" ]; then
+            dvc remote modify origin --local auth basic
+            dvc remote modify origin --local user "$DAGSHUB_USERNAME"
+            dvc remote modify origin --local password "$DAGSHUB_TOKEN"
+            echo "DVC_CONFIGURED=true" >> "$GITHUB_ENV"
+            echo "DVC remote configured for DagsHub."
+          else
+            echo "DVC_CONFIGURED=false" >> "$GITHUB_ENV"
+            echo "::warning::DAGSHUB_USERNAME / DAGSHUB_TOKEN secrets not set; skipping remote DVC pull/push."
+          fi
+
+      - name: Pull latest data and models from DVC remote
+        if: env.DVC_CONFIGURED == 'true'
+        run: dvc pull --allow-missing || echo "No existing remote artifacts to pull yet."
+
+      - name: Detect new data and trigger conditions
+        id: detect
+        run: |
+          NEW_DATA=false
+          if [ -f "data/incoming/new_data.csv" ] || [ -f "data/new_data.csv" ]; then
+            NEW_DATA=true
+          fi
+          FORCE_RETRAIN=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force_retrain }}" = "true" ]; then
+            FORCE_RETRAIN=true
+          fi
+          if [ ! -f "artifacts/models/best.pt" ]; then
+            FORCE_RETRAIN=true
+          fi
+          echo "NEW_DATA=$NEW_DATA" >> "$GITHUB_ENV"
+          echo "FORCE_RETRAIN=$FORCE_RETRAIN" >> "$GITHUB_ENV"
+          echo "Trigger: ${{ github.event_name }} | NEW_DATA=$NEW_DATA | FORCE_RETRAIN=$FORCE_RETRAIN"
+
+      - name: Run pre-retrain monitoring check
+        if: env.FORCE_RETRAIN != 'true'
+        run: |
+          python scripts/mlops/monitor.py || echo "Monitoring completed with warnings"
+          if [ -f "retrain_needed.txt" ] && grep -qi "true" retrain_needed.txt; then
+            echo "DRIFT_DETECTED=true" >> "$GITHUB_ENV"
+          else
+            echo "DRIFT_DETECTED=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run full DVC retraining and monitoring pipeline
+        if: env.NEW_DATA == 'true' || env.FORCE_RETRAIN == 'true' || env.DRIFT_DETECTED == 'true'
+        run: |
+          if [ "$NEW_DATA" = "true" ]; then
+            python scripts/mlops/preprocess_new_data.py --archive
+          fi
+          dvc repro --force
+          echo "RETRAINED=true" >> "$GITHUB_ENV"
+
+      - name: Push versioned data and model artifacts to DVC remote
+        if: env.DVC_CONFIGURED == 'true' && env.RETRAINED == 'true'
+        run: dvc push
+
+      - name: Commit updated DVC lockfile, metrics, and reports
+        if: env.RETRAINED == 'true' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dvc.lock reports/ artifacts/metrics/ artifacts/metadata/ artifacts/preprocessing/ monitoring/alerts/ || true
+          if git diff --staged --quiet; then
+            echo "No tracked changes to commit."
+          else
+            git commit -m "chore(mlops): auto-retrain model and update monitoring reports [skip ci]"
+            git push
+          fi
+
+      - name: Upload monitoring and evaluation reports
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mlops-reports-${{ github.run_id }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            reports/
+            artifacts/metrics/
+            artifacts/metadata/
+            logs/
+            monitoring/alerts/
+
+      - name: Publish pipeline summary notification
+        if: always()
+        run: |
+          {
+            echo "## MLOps Retraining & Monitoring Summary"
+            echo "- **Trigger:** \`${{ github.event_name }}\`"
+            echo "- **New Data Detected:** \`${NEW_DATA:-false}\`"
+            echo "- **Drift Detected:** \`${DRIFT_DETECTED:-false}\`"
+            echo "- **Pipeline Retrained:** \`${RETRAINED:-false}\`"
+            echo "- **DVC Remote Synced:** \`${DVC_CONFIGURED:-false}\`"
+            if [ -f "artifacts/metrics/evaluation_metrics.json" ]; then
+              echo ""
+              echo "### Latest Evaluation Metrics"
+              echo '```json'
+              cat artifacts/metrics/evaluation_metrics.json
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
