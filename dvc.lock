@@ -1,0 +1,164 @@
+schema: '2.0'
+stages:
+  prepare_data:
+    cmd: python scripts/mlops/preprocess_new_data.py
+    deps:
+    - path: .github/scripts/prepare_cif.py
+      hash: md5
+      md5: 6170fb290b0feecb48bb300e4fb7ae23
+      size: 9853
+    - path: scripts/mlops/preprocess_new_data.py
+      hash: md5
+      md5: cb0931ed568f065e1f3712de47d23432
+      size: 8435
+    params:
+      params.yaml:
+        data:
+          crop_size: 96
+          train_samples: 2
+          val_samples: 1
+          incoming_dir: data/incoming
+          processed_dir: data/processed
+    outs:
+    - path: artifacts/data/current_stats.json
+      hash: md5
+      md5: 2cfe9e160aa1d4b6b75e3c6fdc8ff58c
+      size: 1036
+    - path: artifacts/metadata/data_version.txt
+      hash: md5
+      md5: dfab52be75374ca4a80ac962261e416b
+      size: 70
+    - path: artifacts/preprocessing/feature_columns.json
+      hash: md5
+      md5: e201f738916a3b2bef18340e16bfba07
+      size: 107
+    - path: data/processed
+      hash: md5
+      md5: 5d9697a8cba329ea4737cfdeaad93503.dir
+      size: 36379
+      nfiles: 11
+  train:
+    cmd: python scripts/mlops/train.py
+    deps:
+    - path: configs/experiments/studio7_smoke.yaml
+      hash: md5
+      md5: 2c4c95ca5d2e282472659a04d304ec29
+      size: 417
+    - path: data/processed
+      hash: md5
+      md5: 5d9697a8cba329ea4737cfdeaad93503.dir
+      size: 36379
+      nfiles: 11
+    - path: model.py
+      hash: md5
+      md5: 97516e7a5868ec2032d4e6441d762f0b
+      size: 2828
+    - path: scripts/mlops/train.py
+      hash: md5
+      md5: 2e0c3775f04b8184d84f0f1ff1fc857f
+      size: 4243
+    params:
+      params.yaml:
+        training:
+          config: configs/experiments/studio7_smoke.yaml
+          epochs: 2
+          seed: 42
+    outs:
+    - path: artifacts/metadata/last_retrain.txt
+      hash: md5
+      md5: 1cf61cc40683e7e5f62ec64557de5fbb
+      size: 33
+    - path: artifacts/metadata/model_version.txt
+      hash: md5
+      md5: be0c3835a7d6eb0c1d48bfbb71178327
+      size: 15
+    - path: artifacts/metrics/training_history.json
+      hash: md5
+      md5: 9e7be4bb097ed14cc5615f4314188850
+      size: 930
+    - path: artifacts/metrics/validation_summary.json
+      hash: md5
+      md5: ff578112d8f25f287cf30f83c64de591
+      size: 2455
+    - path: artifacts/models/best.pt
+      hash: md5
+      md5: 21eff5adb3c559379ffdabfd29200e38
+      size: 7443910
+    - path: reports/model_results.png
+      hash: md5
+      md5: bcdf3a2b36922da24b218a261c0b5d46
+      size: 46742
+  evaluate:
+    cmd: python scripts/mlops/evaluate.py
+    deps:
+    - path: artifacts/metrics/training_history.json
+      hash: md5
+      md5: 9e7be4bb097ed14cc5615f4314188850
+      size: 930
+    - path: artifacts/metrics/validation_summary.json
+      hash: md5
+      md5: ff578112d8f25f287cf30f83c64de591
+      size: 2455
+    - path: artifacts/models/best.pt
+      hash: md5
+      md5: 21eff5adb3c559379ffdabfd29200e38
+      size: 7443910
+    - path: scripts/mlops/evaluate.py
+      hash: md5
+      md5: 160eb5a7753a5ed12948d4be449de9c1
+      size: 6928
+    outs:
+    - path: artifacts/metrics/evaluation_metrics.json
+      hash: md5
+      md5: eceff7095383020937ab39bf7afc1983
+      size: 564
+    - path: reports/performance_report.html
+      hash: md5
+      md5: 4e2da6213593dd877bcfb4653f121217
+      size: 2608
+  monitor:
+    cmd: python scripts/mlops/monitor.py
+    deps:
+    - path: artifacts/data/current_stats.json
+      hash: md5
+      md5: 2cfe9e160aa1d4b6b75e3c6fdc8ff58c
+      size: 1036
+    - path: artifacts/metrics/evaluation_metrics.json
+      hash: md5
+      md5: eceff7095383020937ab39bf7afc1983
+      size: 564
+    - path: data/processed
+      hash: md5
+      md5: 5d9697a8cba329ea4737cfdeaad93503.dir
+      size: 36379
+      nfiles: 11
+    - path: scripts/mlops/monitor.py
+      hash: md5
+      md5: d4922b768302d5bfe2036d501d44b437
+      size: 12441
+    params:
+      params.yaml:
+        monitoring:
+          dice_drop_threshold: 0.15
+          brightness_shift_threshold: 0.25
+          contrast_shift_threshold: 0.3
+          blur_shift_threshold: 0.35
+          crack_ratio_shift_threshold: 0.5
+          ks_pvalue_threshold: 0.05
+    outs:
+    - path: artifacts/metrics/monitoring_metrics.json
+      hash: md5
+      md5: d9ba1b7060a56c8261019a7f3a35e7b9
+      size: 206
+    - path: monitoring/alerts/alerts.json
+      hash: md5
+      md5: d751713988987e9331980363e24189ce
+      size: 2
+    - path: reports/drift_report.json
+      hash: md5
+      md5: d05ae0fb9394520861708e3ec1048fd8
+      size: 1407
+    - path: reports/monitoring_dashboard.html
+      hash: md5
+      md5: 7003d5edd6af293c32df54b603eb4872
+      size: 2783

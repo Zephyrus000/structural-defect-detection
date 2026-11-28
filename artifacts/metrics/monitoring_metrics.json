@@ -1,0 +1,8 @@
+{
+  "timestamp": "2026-11-28T16:46:31.311997+00:00",
+  "data_quality_status": "PASS",
+  "data_drift_detected": false,
+  "performance_degraded": false,
+  "current_dice": 0.314799,
+  "retrain_needed": false
+}

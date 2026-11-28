@@ -1,0 +1,8 @@
+[
+  "width",
+  "height",
+  "brightness_mean",
+  "contrast_std",
+  "blur_laplacian",
+  "crack_pixel_ratio"
+]

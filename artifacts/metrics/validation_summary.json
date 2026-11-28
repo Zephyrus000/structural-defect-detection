@@ -1,0 +1,93 @@
+{
+  "timestamp": "2026-11-28T16:46:29.406538+00:00",
+  "config": "studio7_smoke.yaml",
+  "seed": 42,
+  "epochs": 2,
+  "optimizer_steps": 2,
+  "best_validation": {
+    "split": "validation",
+    "seed": 42,
+    "overall": {
+      "samples": 1,
+      "valid_samples": 1,
+      "dice": 0.3147992137040157,
+      "iou": 0.18680219963339442,
+      "precision": 0.6066017316017316,
+      "recall": 0.21255214258627228,
+      "window_betti0_mae": 3.1666666666666665,
+      "tp": 1121,
+      "fp": 727,
+      "fn": 4153,
+      "tn": 3215,
+      "valid_pixels": 9216,
+      "topology_windows": 36,
+      "topology_skipped_windows": 0
+    },
+    "datasets": {
+      "cif-dataset": {
+        "samples": 1,
+        "valid_samples": 1,
+        "dice": 0.3147992137040157,
+        "iou": 0.18680219963339442,
+        "precision": 0.6066017316017316,
+        "recall": 0.21255214258627228,
+        "window_betti0_mae": 3.1666666666666665,
+        "tp": 1121,
+        "fp": 727,
+        "fn": 4153,
+        "tn": 3215,
+        "valid_pixels": 9216,
+        "topology_windows": 36,
+        "topology_skipped_windows": 0
+      }
+    },
+    "domains": {
+      "unknown": {
+        "samples": 1,
+        "valid_samples": 1,
+        "dice": 0.3147992137040157,
+        "iou": 0.18680219963339442,
+        "precision": 0.6066017316017316,
+        "recall": 0.21255214258627228,
+        "window_betti0_mae": 3.1666666666666665,
+        "tp": 1121,
+        "fp": 727,
+        "fn": 4153,
+        "tn": 3215,
+        "valid_pixels": 9216,
+        "topology_windows": 36,
+        "topology_skipped_windows": 0
+      }
+    },
+    "samples": [
+      {
+        "valid_pixels": 9216,
+        "tp": 1121,
+        "fp": 727,
+        "fn": 4153,
+        "tn": 3215,
+        "dice": 0.3147992137040157,
+        "iou": 0.18680219963339442,
+        "precision": 0.6066017316017316,
+        "recall": 0.21255214258627228,
+        "window_betti0_mae": 3.1666666666666665,
+        "topology_windows": 36,
+        "topology_skipped_windows": 0,
+        "sample_id": "validation/10000001",
+        "dataset_id": "cif-dataset",
+        "domain": "unknown"
+      }
+    ],
+    "selection": {
+      "crack_dice": 0.3147992137040157
+    },
+    "policy": {
+      "selection": "macro dataset mean of per-image Dice",
+      "threshold": 0.5,
+      "empty_both": 1.0,
+      "all_ignore": "excluded",
+      "topology": "8-connected H0 on fully valid closed windows",
+      "topology_window": 16
+    }
+  }
+}

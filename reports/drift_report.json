@@ -1,0 +1,57 @@
+{
+  "timestamp": "2026-11-28T16:46:31.311997+00:00",
+  "data_quality": {
+    "status": "PASS",
+    "checked_samples": 3,
+    "issues": []
+  },
+  "data_drift": {
+    "drift_detected": false,
+    "features": {
+      "brightness_mean": {
+        "reference_mean": 0.475372,
+        "current_mean": 0.475372,
+        "relative_shift": 0.0,
+        "threshold": 0.25,
+        "ks_statistic": 0.0,
+        "ks_pvalue": 1.0,
+        "drift_detected": false
+      },
+      "contrast_std": {
+        "reference_mean": 0.04442,
+        "current_mean": 0.04442,
+        "relative_shift": 0.0,
+        "threshold": 0.3,
+        "ks_statistic": 0.0,
+        "ks_pvalue": 1.0,
+        "drift_detected": false
+      },
+      "blur_laplacian": {
+        "reference_mean": 0.001869,
+        "current_mean": 0.001869,
+        "relative_shift": 0.0,
+        "threshold": 0.35,
+        "ks_statistic": 0.0,
+        "ks_pvalue": 1.0,
+        "drift_detected": false
+      },
+      "crack_pixel_ratio": {
+        "reference_mean": 0.239402,
+        "current_mean": 0.239402,
+        "relative_shift": 0.0,
+        "threshold": 0.5,
+        "ks_statistic": 0.0,
+        "ks_pvalue": 1.0,
+        "drift_detected": false
+      }
+    }
+  },
+  "performance_drift": {
+    "baseline_dice": 0.314799,
+    "current_dice": 0.314799,
+    "relative_change": 0.0,
+    "threshold": 0.15,
+    "degraded": false
+  },
+  "retrain_needed": false
+}
