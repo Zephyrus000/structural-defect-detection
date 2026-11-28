@@ -221,6 +221,9 @@ __marimo__/
 
 docs/
 .gitnexus/
-/data/
+/data/processed/
 .claude/
-artifacts/
+artifacts/models/
+artifacts/runs/
+artifacts/data/
+retrain_needed.txt
