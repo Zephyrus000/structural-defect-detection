@@ -1,0 +1,71 @@
+stages:
+  prepare_data:
+    cmd: python scripts/mlops/preprocess_new_data.py
+    deps:
+      - scripts/mlops/preprocess_new_data.py
+      - .github/scripts/prepare_cif.py
+    params:
+      - data
+    outs:
+      - data/processed
+      - artifacts/data/current_stats.json
+      - artifacts/preprocessing/feature_columns.json:
+          cache: false
+      - artifacts/metadata/data_version.txt:
+          cache: false
+
+  train:
+    cmd: python scripts/mlops/train.py
+    deps:
+      - scripts/mlops/train.py
+      - model.py
+      - configs/experiments/studio7_smoke.yaml
+      - data/processed
+    params:
+      - training
+    outs:
+      - artifacts/models/best.pt
+      - artifacts/metrics/training_history.json:
+          cache: false
+      - artifacts/metrics/validation_summary.json:
+          cache: false
+      - artifacts/metadata/model_version.txt:
+          cache: false
+      - artifacts/metadata/last_retrain.txt:
+          cache: false
+      - reports/model_results.png:
+          cache: false
+
+  evaluate:
+    cmd: python scripts/mlops/evaluate.py
+    deps:
+      - scripts/mlops/evaluate.py
+      - artifacts/models/best.pt
+      - artifacts/metrics/training_history.json
+      - artifacts/metrics/validation_summary.json
+    metrics:
+      - artifacts/metrics/evaluation_metrics.json:
+          cache: false
+    outs:
+      - reports/performance_report.html:
+          cache: false
+
+  monitor:
+    cmd: python scripts/mlops/monitor.py
+    deps:
+      - scripts/mlops/monitor.py
+      - data/processed
+      - artifacts/data/current_stats.json
+      - artifacts/metrics/evaluation_metrics.json
+    params:
+      - monitoring
+    metrics:
+      - artifacts/metrics/monitoring_metrics.json:
+          cache: false
+      - reports/drift_report.json:
+          cache: false
+    outs:
+      - reports/monitoring_dashboard.html:
+          cache: false
+      - monitoring/alerts/alerts.json:
+          cache: false
