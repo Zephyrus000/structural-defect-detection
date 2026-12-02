@@ -221,7 +221,7 @@ __marimo__/
 
 docs/
 .gitnexus/
-/data/processed/
+data/
 .claude/
 artifacts/models/
 artifacts/runs/
