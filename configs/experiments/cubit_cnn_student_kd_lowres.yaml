@@ -1,0 +1,6 @@
+base: cubit_cnn_student_kd.yaml
+data:
+  resolution_augmentation:
+    probability: 0.5
+    scale_range: [0.28, 0.55]
+    min_crack_coverage: 0.2

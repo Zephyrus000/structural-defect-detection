@@ -11,6 +11,7 @@ import torch
 from .config import ExperimentConfig
 from .evaluation import Evaluator
 from .losses import CompositeLoss
+from .losses.distillation import binary_distillation_loss, yolo_foreground_loss
 from .utils import write_json
 
 
@@ -57,10 +58,13 @@ class CheckpointManager:
 
 
 class Trainer:
-    def __init__(self, model, config: ExperimentConfig, data, device, output: Path, identity: dict):
+    def __init__(
+        self, model, config: ExperimentConfig, data, device, output: Path, identity: dict, teacher=None
+    ):
         self.model, self.config, self.data, self.device = model, config, data, device
         self.output, self.identity = output, identity
         self.loss = CompositeLoss(config.loss)
+        self.teacher = teacher
         self.optimizer = torch.optim.AdamW(
             model.parameters(),
             lr=config.training.optimizer.lr,
@@ -145,6 +149,8 @@ class Trainer:
         self.model.train()
         self.optimizer.zero_grad(set_to_none=True)
         loader = self.data.train_loader(epoch)
+        distillation = self.config.training.distillation
+        yolo = distillation.yolo if distillation is not None else None
         accumulation = self.config.training.effective_batch // self.config.runtime.micro_batch
         counts, pending, skipped, totals = (
             0,
@@ -153,6 +159,11 @@ class Trainer:
             {"total": 0.0, "dice": 0.0, "focal": 0.0, "ph": 0.0},
         )
         ph_seconds, ph_terms, ph_skipped, ph_truncated = 0.0, 0, 0, 0
+        if distillation is not None:
+            totals["distillation"] = 0.0
+        yolo_pixels = 0
+        if yolo is not None:
+            totals["yolo_distillation"] = 0.0
         for index, batch in enumerate(loader):
             eligible = batch["valid"].flatten(1).any(1)
             count = int(eligible.sum())
@@ -161,14 +172,44 @@ class Trainer:
                 image, target, valid = (
                     batch[key][eligible].to(self.device) for key in ("image", "target", "valid")
                 )
+                clean = slice(None)
+                clean_count = count
+                if distillation is not None and self.config.data.resolution_augmentation is not None:
+                    metadata = [
+                        m for m, keep in zip(batch["metadata"], eligible.tolist(), strict=True) if keep
+                    ]
+                    clean = [
+                        i for i, m in enumerate(metadata) if "resolution_scale" not in m["transform"]
+                    ]
+                    clean_count = len(clean)
+                teacher_logits = None
                 with torch.autocast(
                     device_type=self.device.type,
                     enabled=self.config.runtime.amp,
                     dtype=self.amp_dtype,
                 ):
                     logits = self.model(image)
+                    if distillation is not None and clean_count:
+                        with torch.no_grad():
+                            teacher_logits = self.teacher(image[clean])
                 # Persistence uses FP32; its discrete CPU pairing never runs in autocast.
                 loss = self.loss(logits, target, valid, self.step, epoch)
+                if teacher_logits is not None:
+                    kd = binary_distillation_loss(
+                        logits[clean], teacher_logits, valid[clean], distillation.temperature
+                    )
+                    clean_fraction = clean_count / count
+                    weight = distillation.weight * clean_fraction
+                    loss.components["distillation"] = kd * clean_fraction
+                    loss.total = (1 - weight) * loss.total + weight * kd
+                if yolo is not None:
+                    lowres_kd, pixels = yolo_foreground_loss(
+                        logits, batch["yolo_scores"][eligible].to(self.device), target, valid,
+                        yolo.min_confidence,
+                    )
+                    yolo_pixels += int(pixels)
+                    loss.components["yolo_distillation"] = lowres_kd
+                    loss.total = loss.total + yolo.weight * lowres_kd
                 if not bool(torch.isfinite(loss.total)):
                     raise FloatingPointError(f"Non-finite loss at epoch={epoch}, step={self.step}")
                 self.scaler.scale(loss.total * count).backward()
@@ -203,7 +244,7 @@ class Trainer:
             "ph_terms": ph_terms,
             "ph_skipped_windows": ph_skipped,
             "ph_truncated_pairs": ph_truncated,
-        }
+        } | ({"yolo_supervised_pixels": yolo_pixels} if yolo is not None else {})
 
     def fit(self) -> dict:
         evaluator = Evaluator(self.model, self.config, self.device)

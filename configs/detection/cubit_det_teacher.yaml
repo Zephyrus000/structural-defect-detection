@@ -1,0 +1,29 @@
+data:
+  root: data/CUBIT-Det
+  prepared: prepared/detection_v1
+  # YOLO IDs 0,1,2 map to detection IDs 1,2,3. ID 0 in the model is background.
+  classes: [crack, spalling, moisture]
+  augment: true
+model:
+  name: fasterrcnn_resnet50_fpn
+  pretrained: true
+  min_size: 640
+  max_size: 1024
+  detections_per_image: 100
+training:
+  seed: 42
+  epochs: 50
+  effective_batch: 8
+  optimizer:
+    lr: 0.0001
+    weight_decay: 0.01
+  early_stop_patience: 10
+  grad_clip: 10.0
+runtime:
+  device: cpu
+  workers: 0
+  micro_batch: 2
+  amp: false
+  threads: 4
+output:
+  root: .cache/detection_runs

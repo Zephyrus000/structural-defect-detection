@@ -1,0 +1,9 @@
+base: cubit_det_student.yaml
+training:
+  distillation:
+    teacher_checkpoint: .cache/detection_runs/cubit-det-teacher/checkpoints/best.pt
+    weight: 0.3
+    temperature: 2.0
+    score_threshold: 0.5
+    max_proposals: 128
+    box_weight: 1.0

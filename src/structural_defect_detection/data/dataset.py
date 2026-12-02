@@ -1,19 +1,37 @@
 """Stateless per-epoch augmentation makes resume independent of worker scheduling."""
 
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 import torch
 import torch.nn.functional as F
+from PIL import Image
 from torch.utils.data import DataLoader, Dataset, RandomSampler, WeightedRandomSampler
 
 from ..config import ExperimentConfig, stable_hash
 from .manifest import ManifestBuilder, load_arrays
+from .yolo_cache import camera_size, score_path
 
 
 def image_tensor(image: np.ndarray, mean, std) -> torch.Tensor:
     value = torch.from_numpy(np.ascontiguousarray(image)).permute(2, 0, 1).float() / 255
     return (value - torch.tensor(mean)[:, None, None]) / torch.tensor(std)[:, None, None]
+
+
+def downsample_patch(image, target, valid, size, min_crack_coverage):
+    height, width = size
+    output_size = (width, height)
+    image = np.array(Image.fromarray(image).resize(output_size, Image.Resampling.BOX))
+    coverage = np.asarray(
+        Image.fromarray((target & valid).astype(np.float32)).resize(output_size, Image.Resampling.BOX)
+    )
+    validity = np.asarray(
+        Image.fromarray(valid.astype(np.float32)).resize(output_size, Image.Resampling.BOX)
+    )
+    crack = coverage >= min_crack_coverage
+    # Partly covered pixels below the threshold do not supply reliable background labels.
+    return image, crack, (validity == 1) & ((coverage == 0) | crack)
 
 
 class SegmentationDataset(Dataset):
@@ -41,6 +59,9 @@ class SegmentationDataset(Dataset):
         rng = np.random.default_rng(seed)
         h, w = cfg.size
         record = {"original_size": list(original), "mode": cfg.train_mode}
+        distillation = self.config.training.distillation
+        yolo = distillation.yolo if distillation is not None and row["split"] == "train" else None
+        score_crop = None
         if cfg.train_mode == "resize":
             image = image_tensor(image, cfg.mean, cfg.std)
             target = torch.from_numpy(target.copy()).float()[None]
@@ -51,32 +72,70 @@ class SegmentationDataset(Dataset):
         else:
             # Crop uint8 arrays before normalization: a 4K source should not create
             # multiple full-size float32 copies for a small training patch.
-            pad = (0, max(0, w - original[1]), 0, max(0, h - original[0]))
-            max_top, max_left = max(0, original[0] - h), max(0, original[1] - w)
+            crop_h, crop_w = h, w
+            resolution = cfg.resolution_augmentation
+            if resolution is not None and row["split"] == "train":
+                resolution_rng = np.random.default_rng([seed, 2])
+                if resolution_rng.random() < resolution.probability:
+                    if resolution.long_edges is not None:
+                        edge = int(resolution_rng.choice(resolution.long_edges))
+                        frame_size = camera_size(*original, edge)
+                        if frame_size != original:
+                            image, target, valid = downsample_patch(
+                                image, target, valid, frame_size, resolution.min_crack_coverage
+                            )
+                            record.update(
+                                resolution_scale=edge / max(original), resolution_long_edge=edge
+                            )
+                    else:
+                        scale = float(resolution_rng.uniform(*resolution.scale_range))
+                        candidate = round(h / scale), round(w / scale)
+                        if candidate != (h, w) and all(
+                            size <= available for size, available in zip(candidate, original)
+                        ):
+                            crop_h, crop_w = candidate
+                            record["resolution_scale"] = scale
+            frame_h, frame_w = image.shape[:2]
+            pad = (0, max(0, w - frame_w), 0, max(0, h - frame_h))
+            max_top, max_left = max(0, frame_h - crop_h), max(0, frame_w - crop_w)
             top = int(rng.integers(0, max_top + 1))
             left = int(rng.integers(0, max_left + 1))
             if cfg.foreground_crop_probability and row["split"] == "train":
                 # Keep the original random draws for the crop and flips comparable across runs.
                 foreground_rng = np.random.default_rng([seed, 1])
-                region = np.s_[top : top + h, left : left + w]
+                region = np.s_[top : top + crop_h, left : left + crop_w]
                 if (
                     foreground_rng.random() < cfg.foreground_crop_probability
                     and not (target[region] & valid[region]).any()
                 ):
                     foreground = np.flatnonzero(target & valid)
                     if foreground.size:
-                        y, x = divmod(int(foreground_rng.choice(foreground)), original[1])
-                        top = int(foreground_rng.integers(max(0, y - h + 1), min(y, max_top) + 1))
-                        left = int(foreground_rng.integers(max(0, x - w + 1), min(x, max_left) + 1))
-            image = image_tensor(image[top : top + h, left : left + w], cfg.mean, cfg.std)
-            target = torch.from_numpy(target[top : top + h, left : left + w].copy()).float()[None]
-            valid = torch.from_numpy(valid[top : top + h, left : left + w].copy())[None]
+                        y, x = divmod(int(foreground_rng.choice(foreground)), frame_w)
+                        top = int(foreground_rng.integers(max(0, y - crop_h + 1), min(y, max_top) + 1))
+                        left = int(foreground_rng.integers(max(0, x - crop_w + 1), min(x, max_left) + 1))
+            region = np.s_[top : top + crop_h, left : left + crop_w]
+            image, target, valid = image[region], target[region], valid[region]
+            edge = record.get("resolution_long_edge")
+            if yolo is not None and edge is not None:
+                path = Path(yolo.cache_dir) / score_path(source, row, edge)
+                with Image.open(path) as handle:
+                    if handle.mode != "L" or handle.size != (frame_w, frame_h):
+                        raise ValueError(f"YOLO scores must match the camera frame: {path}")
+                    scores = np.array(handle)[region].copy()
+                score_crop = F.pad(torch.from_numpy(scores)[None], pad)
+            if (crop_h, crop_w) != (h, w):
+                image, target, valid = downsample_patch(
+                    image, target, valid, (h, w), resolution.min_crack_coverage
+                )
+            image = image_tensor(image, cfg.mean, cfg.std)
+            target = torch.from_numpy(target.copy()).float()[None]
+            valid = torch.from_numpy(valid.copy())[None]
             image, target, valid = (
                 F.pad(image, pad),
                 F.pad(target, pad),
                 F.pad(valid, pad, value=False),
             )
-            record.update({"crop": [top, left, h, w], "pad": list(pad)})
+            record.update({"crop": [top, left, crop_h, crop_w], "pad": list(pad)})
         flips = []
         if cfg.augment:
             for axis in (-1, -2):
@@ -84,16 +143,24 @@ class SegmentationDataset(Dataset):
                     image, target, valid = (x.flip(axis) for x in (image, target, valid))
                     flips.append(axis)
         record["flips"] = flips
-        return {
+        sample = {
             "image": image,
             "target": target,
             "valid": valid,
             "metadata": {**row, "transform": record},
         }
+        if yolo is not None:
+            if score_crop is None:
+                score_crop = torch.zeros_like(valid, dtype=torch.uint8)
+            sample["yolo_scores"] = score_crop.flip(flips)
+        return sample
 
 
 def collate(samples):
-    return {key: torch.stack([s[key] for s in samples]) for key in ("image", "target", "valid")} | {
+    keys = ("image", "target", "valid")
+    if "yolo_scores" in samples[0]:
+        keys += ("yolo_scores",)
+    return {key: torch.stack([s[key] for s in samples]) for key in keys} | {
         "metadata": [s["metadata"] for s in samples]
     }
 

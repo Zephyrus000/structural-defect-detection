@@ -24,6 +24,14 @@ class SourceConfig:
 
 
 @dataclasses.dataclass(frozen=True)
+class ResolutionAugmentationConfig:
+    probability: float = 0.5
+    scale_range: tuple[float, float] = (0.28, 0.55)
+    min_crack_coverage: float = 0.2
+    long_edges: tuple[int, ...] | None = None
+
+
+@dataclasses.dataclass(frozen=True)
 class DataConfig:
     sources: tuple[SourceConfig, ...] = (SourceConfig(),)
     train_mode: str = "crop"
@@ -32,6 +40,7 @@ class DataConfig:
     mean: tuple[float, ...] = (0.485, 0.456, 0.406)
     std: tuple[float, ...] = (0.229, 0.224, 0.225)
     foreground_crop_probability: float = 0.0
+    resolution_augmentation: ResolutionAugmentationConfig | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -81,6 +90,22 @@ class OptimizerConfig:
 
 
 @dataclasses.dataclass(frozen=True)
+class YoloDistillationConfig:
+    cache_dir: str
+    checkpoint_sha256: str
+    weight: float = 0.1
+    min_confidence: float = 0.7
+
+
+@dataclasses.dataclass(frozen=True)
+class DistillationConfig:
+    teacher_checkpoint: str
+    weight: float = 0.3
+    temperature: float = 2.0
+    yolo: YoloDistillationConfig | None = None
+
+
+@dataclasses.dataclass(frozen=True)
 class TrainingConfig:
     seed: int = 42
     epochs: int = 20
@@ -89,6 +114,7 @@ class TrainingConfig:
     scheduler: str = "cosine"
     grad_clip: float = 1.0
     early_stop_patience: int = 0
+    distillation: DistillationConfig | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -127,7 +153,16 @@ class ExperimentConfig:
     output: OutputConfig = OutputConfig()
 
     def to_dict(self) -> dict:
-        return json.loads(json.dumps(dataclasses.asdict(self)))
+        value = dataclasses.asdict(self)
+        if self.data.resolution_augmentation is None:
+            value["data"].pop("resolution_augmentation")
+        elif self.data.resolution_augmentation.long_edges is None:
+            value["data"]["resolution_augmentation"].pop("long_edges")
+        if self.training.distillation is None:
+            value["training"].pop("distillation")
+        elif self.training.distillation.yolo is None:
+            value["training"]["distillation"].pop("yolo")
+        return json.loads(json.dumps(value))
 
     @property
     def config_hash(self) -> str:
@@ -249,6 +284,23 @@ def validate(cfg: ExperimentConfig) -> ExperimentConfig:
         not d.foreground_crop_probability or d.train_mode == "crop",
         "foreground_crop_probability requires train_mode=crop",
     )
+    if d.resolution_augmentation is not None:
+        resolution = d.resolution_augmentation
+        low, high = resolution.scale_range
+        require(
+            d.augment and d.train_mode == "crop",
+            "resolution_augmentation requires augment=true and train_mode=crop",
+        )
+        require(0 < resolution.probability <= 1, "Invalid resolution augmentation probability")
+        require(0 < low <= high < 1, "Resolution scales must be ordered and between 0 and 1")
+        require(0 < resolution.min_crack_coverage <= 1, "Invalid minimum crack coverage")
+        if resolution.long_edges is not None:
+            require(
+                bool(resolution.long_edges)
+                and len(set(resolution.long_edges)) == len(resolution.long_edges)
+                and all(edge >= max(d.size) for edge in resolution.long_edges),
+                "Resolution long_edges must be distinct and at least as large as the training tile",
+            )
     require(min(d.size) >= 8, "Input size must be at least 8")
     require(len(d.mean) == len(d.std) == 3 and min(d.std) > 0, "Invalid RGB normalization")
     require(m.name in ("hybrid", "cnn_only"), "Unknown model")
@@ -268,6 +320,27 @@ def validate(cfg: ExperimentConfig) -> ExperimentConfig:
         t.epochs > 0 and t.effective_batch > 0 and t.seed >= 0, "Invalid training configuration"
     )
     require(t.early_stop_patience >= 0, "Early stopping patience must be nonnegative")
+    if t.distillation is not None:
+        require(
+            bool(t.distillation.teacher_checkpoint.strip()),
+            "Distillation requires a teacher checkpoint",
+        )
+        require(0 < t.distillation.weight < 1, "Distillation weight must be between 0 and 1")
+        require(t.distillation.temperature > 0, "Distillation temperature must be positive")
+        if t.distillation.yolo is not None:
+            yolo = t.distillation.yolo
+            require(
+                d.resolution_augmentation is not None and d.resolution_augmentation.long_edges,
+                "YOLO distillation requires resolution_augmentation.long_edges",
+            )
+            require(bool(yolo.cache_dir.strip()), "YOLO distillation requires a score cache")
+            require(
+                len(yolo.checkpoint_sha256) == 64
+                and all(c in "0123456789abcdef" for c in yolo.checkpoint_sha256),
+                "YOLO checkpoint SHA256 must be 64 lowercase hexadecimal characters",
+            )
+            require(0 < yolo.weight < 1, "YOLO distillation weight must be between 0 and 1")
+            require(0 < yolo.min_confidence <= 1, "Invalid YOLO minimum confidence")
     require(
         r.micro_batch > 0 and t.effective_batch % r.micro_batch == 0,
         "effective_batch must divide micro_batch",

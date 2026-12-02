@@ -1,0 +1,15 @@
+base: hybrid_cldice_crop_sampling_no_ph.yaml
+model:
+  name: cnn_only
+  cnn: efficient
+  channels: [8, 16, 24, 32]
+  feature_level: 3
+  embed_dim: 32
+  heads: 4
+  decoder_channels: 8
+training:
+  early_stop_patience: 10
+  distillation:
+    teacher_checkpoint: .cache/runs_3060/cubit-hybrid-cldice-ecc-stride8-crop-e200-b128-m32-w8-20261119-013116/checkpoints/best.pt
+    weight: 0.3
+    temperature: 2.0

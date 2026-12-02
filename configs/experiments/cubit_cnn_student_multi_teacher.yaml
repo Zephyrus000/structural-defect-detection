@@ -1,0 +1,11 @@
+base: cubit_cnn_student_kd_lowres.yaml
+data:
+  resolution_augmentation:
+    long_edges: [1280, 1920]
+training:
+  distillation:
+    yolo:
+      cache_dir: .cache/cubit-yolo11n-teacher/distillation-cache-epoch100
+      checkpoint_sha256: cf9a177f49f7470f5348ebbc7cf9ba0c93771436e0344896c2cc69a8ffb97467
+      weight: 0.1
+      min_confidence: 0.7

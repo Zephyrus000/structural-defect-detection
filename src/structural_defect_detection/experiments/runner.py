@@ -13,10 +13,29 @@ from filelock import FileLock
 
 from ..config import ExperimentConfig
 from ..data import DataModule
+from ..data.yolo_cache import verify_yolo_cache
 from ..engine import CheckpointManager, Trainer
 from ..evaluation import Evaluator
 from ..models import build_model
 from ..utils import file_hash, resolve_device, runtime_metadata, seed_everything, write_json
+
+
+def _load_distillation_teacher(config: ExperimentConfig, device, identity: dict):
+    from ..config import ConfigLoader
+
+    distillation = config.training.distillation
+    if distillation is None:
+        return None
+    checkpoint = Path(distillation.teacher_checkpoint)
+    identity["teacher_checkpoint_hash"] = file_hash(checkpoint)
+    state = CheckpointManager.load(checkpoint)
+    teacher = ConfigLoader.from_dict(state["config"])
+    if (teacher.data.mean, teacher.data.std) != (config.data.mean, config.data.std):
+        raise ValueError("Teacher and student must use the same RGB normalization")
+    with torch.random.fork_rng(devices=[]):
+        model = build_model(teacher.model, initialize=False)
+    model.load_state_dict(state["model"])
+    return model.to(device).eval().requires_grad_(False)
 
 
 class ExperimentRunner:
@@ -113,6 +132,12 @@ class ExperimentRunner:
                 if cfg.model.init_weights
                 else None,
             }
+            teacher = _load_distillation_teacher(cfg, device, identity)
+            distillation = cfg.training.distillation
+            if distillation is not None and distillation.yolo is not None:
+                identity["yolo_cache_hash"] = verify_yolo_cache(
+                    cfg, data.select("train"), set(data.report["image_hashes_by_split"]["train"])
+                )
             metadata = runtime_metadata(device)
             metadata.update(
                 identity=identity,
@@ -131,7 +156,7 @@ class ExperimentRunner:
             model = build_model(cfg.model, initialize=resume is None).to(device)
             if resume is None:
                 write_json(output / "initialization.json", model.initialization_report)
-            trainer = Trainer(model, cfg, data, device, output, identity)
+            trainer = Trainer(model, cfg, data, device, output, identity, teacher=teacher)
             if resume:
                 trainer.restore(resume)
             result = trainer.fit()

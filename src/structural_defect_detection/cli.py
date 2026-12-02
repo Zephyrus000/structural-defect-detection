@@ -30,7 +30,7 @@ def _configuration(parser):
 
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
-        prog="sdd", description="CNN-Swin + PH structural defect segmentation"
+        prog="sdd", description="Structural defect segmentation and bounding-box detection"
     )
     root.add_argument("--debug", action="store_true")
     commands = root.add_subparsers(dest="command", required=True)
@@ -112,10 +112,17 @@ def parser() -> argparse.ArgumentParser:
     )
     doctor = commands.add_parser("doctor")
     doctor.add_argument("--device", default="cpu")
+    from .detection.cli import register
+
+    register(commands)
     return root
 
 
 def execute(args):
+    if args.command == "detect":
+        from .detection.cli import execute as execute_detection
+
+        return execute_detection(args)
     if args.command == "doctor":
         return runtime_metadata(resolve_device(args.device))
     if args.command == "sweep":

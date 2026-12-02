@@ -6,6 +6,8 @@ Thiết kế: [architecture](docs/RESEARCH_FRAMEWORK_ARCHITECTURE.md), [spec](do
 
 Thành viên mới bắt đầu với [runbook tải CUBIT và CIF, chuẩn bị manifest và chạy ablation](RUNBOOK.md).
 
+Bounding-box detection dùng `sdd detect`, với Faster R-CNN ResNet-50 FPN teacher, MobileNetV3 FPN student và response distillation. Xem [runbook CUBIT-Det và detection distillation](DETECTION_RUNBOOK.md) để tải dữ liệu, chuẩn bị COCO manifests và train.
+
 ## 1. Cài đặt
 
 Dùng CPython 3.14.x trong virtual environment riêng; package yêu cầu `>=3.14,<3.15` và `.python-version` chọn dòng 3.14. Tạo môi trường bằng interpreter 3.14:
