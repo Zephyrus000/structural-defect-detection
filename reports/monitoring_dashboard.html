@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>MLOps Monitoring Dashboard — Group 2</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 2rem; color: #1e293b; background: #f8fafc; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem; }
+    .badge { display: inline-block; padding: 0.35rem 0.75rem; border-radius: 999px; color: #fff; background: #16a34a; font-weight: 700; font-size: 0.85rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .kpi { background: #f1f5f9; border-radius: 8px; padding: 1rem; }
+    .kpi-label { font-size: 0.78rem; color: #64748b; text-transform: uppercase; }
+    .kpi-val { font-size: 1.35rem; font-weight: 700; margin-top: 0.25rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; }
+    th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: #475569; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>MLOps Monitoring Dashboard — Structural Defect Detection</h1>
+    <p><strong>Group 2 (COS40007)</strong> &middot; Timestamp: 2026-12-02T10:35:48.852824+00:00 &middot; <span class="badge">HEALTHY</span></p>
+    <div class="grid">
+      <div class="kpi"><div class="kpi-label">Data Quality</div><div class="kpi-val">PASS (3 samples)</div></div>
+      <div class="kpi"><div class="kpi-label">Data Drift</div><div class="kpi-val">NONE</div></div>
+      <div class="kpi"><div class="kpi-label">Baseline vs Current Dice</div><div class="kpi-val">0.3148 &rarr; 0.3148</div></div>
+      <div class="kpi"><div class="kpi-label">Performance Change</div><div class="kpi-val">+0.00%</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Input Distribution Drift (Image &amp; Mask Features)</h2>
+    <table>
+      <tr><th>Feature</th><th>Reference Mean</th><th>Current Mean</th><th>Relative Shift</th><th>KS p-value</th><th>Status</th></tr>
+      <tr><td>brightness_mean</td><td>0.475372</td><td>0.475372</td><td>0.0%</td><td>1.0</td><td><span style="color:#16a34a;font-weight:700">OK</span></td></tr><tr><td>contrast_std</td><td>0.04442</td><td>0.04442</td><td>0.0%</td><td>1.0</td><td><span style="color:#16a34a;font-weight:700">OK</span></td></tr><tr><td>blur_laplacian</td><td>0.001869</td><td>0.001869</td><td>0.0%</td><td>1.0</td><td><span style="color:#16a34a;font-weight:700">OK</span></td></tr><tr><td>crack_pixel_ratio</td><td>0.239402</td><td>0.239402</td><td>0.0%</td><td>1.0</td><td><span style="color:#16a34a;font-weight:700">OK</span></td></tr>
+    </table>
+  </div>
+</body>
+</html>

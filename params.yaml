@@ -1,0 +1,19 @@
+data:
+  crop_size: 96
+  train_samples: 2
+  val_samples: 1
+  incoming_dir: data/incoming
+  processed_dir: data/processed
+
+training:
+  config: configs/experiments/studio7_smoke.yaml
+  epochs: 2
+  seed: 42
+
+monitoring:
+  dice_drop_threshold: 0.15
+  brightness_shift_threshold: 0.25
+  contrast_shift_threshold: 0.30
+  blur_shift_threshold: 0.35
+  crack_ratio_shift_threshold: 0.50
+  ks_pvalue_threshold: 0.05

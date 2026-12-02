@@ -1,0 +1,18 @@
+{
+  "timestamp": "2026-12-02T10:35:47.972291+00:00",
+  "model_type": "CNN-Swin Hybrid Segmentation (Persistent Homology)",
+  "model_version": "v-7ff27aa9508b",
+  "data_version": "v-d2f21aa3847c",
+  "config": "studio7_smoke.yaml",
+  "epochs": 2,
+  "checkpoint_size_kb": 7269.44,
+  "metrics": {
+    "final_train_loss": 0.897038608789444,
+    "best_val_dice": 0.3147992137040157,
+    "best_val_iou": 0.18680219963339442,
+    "precision": 0.6066017316017316,
+    "recall": 0.21255214258627228,
+    "window_betti0_mae": 3.1666666666666665,
+    "valid_samples": 1
+  }
+}
