@@ -227,3 +227,4 @@ artifacts/models/
 artifacts/runs/
 artifacts/data/
 retrain_needed.txt
+artifacts/
