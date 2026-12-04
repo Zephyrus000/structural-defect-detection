@@ -1,0 +1,19 @@
+# Backend config. Checkpoint paths are relative to this file. Copy the files the model owner
+# hands over into backend/models/ (they are git-ignored); do not load them from .cache/.
+device: 0              # CUDA GPU index, or "cpu"
+max_upload_mb: 25      # larger uploads get HTTP 413
+results_kept: 32       # recent results kept in memory for the image / mask URLs
+cors_origins: ["*"]    # restrict to the webapp origin when deploying
+
+detector:              # YOLO11n-det fine-tuned on CUBIT-Det at imgsz=960
+  name: yolo11n-det-cubit-960
+  weights: models/detector/best.pt
+
+segmenters:
+  yolo:                # demo_960_quality and demo_fhd_quality
+    name: yolo11n-seg-cubit-epoch100
+    weights: models/yolo-seg/best.pt
+  cnn:                 # demo_960_fast (needs `pip install -e .` in the repo root)
+    name: cnn-multi-teacher-kd
+    weights: models/cnn/best.pt
+    resolved: models/cnn/resolved.yaml
