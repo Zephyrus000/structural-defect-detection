@@ -152,17 +152,18 @@ function renderReview() {
 
 function openInspectionScreen() {
   const [route, id] = window.location.hash.slice(1).split('/');
-  const target = route === 'analysis' ? 'analysis' : 'live';
+  const target = ['analysis', 'inspect'].includes(route) ? route : 'live';
   const didSwitch = activeScreen !== target;
   selected = target === 'analysis' ? detections.find(defect => defect.id === id) ?? null : null;
   activeScreen = target;
-  get('live-screen').hidden = target !== 'live';
-  get('analysis-screen').hidden = target !== 'analysis';
   for (const link of document.querySelectorAll('[data-screen]')) {
+    get(`${link.dataset.screen}-screen`).hidden = link.dataset.screen !== target;
     if (link.dataset.screen === target) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  document.title = target === 'analysis' ? 'AeroInspect — Building analysis' : 'AeroInspect — Live inspection';
+  get('simulation-badge').hidden = target === 'inspect';
+  get('simulation-footer').hidden = target === 'inspect';
+  document.title = `AeroInspect — ${get(`${target}-title`).textContent}`;
 
   if (target === 'analysis' && !scan) {
     scan = createBuildingScan({

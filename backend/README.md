@@ -31,6 +31,10 @@ uvicorn inspect_api.app:app --app-dir backend --host 0.0.0.0 --port 8000
 
 Server nạp model và chạy làm nóng một lần khi khởi động. Kiểm tra `GET /api/v1/health`: `ready: true` là sẵn sàng. Nếu thiếu checkpoint hoặc thư viện, server vẫn chạy, trả `503` và ghi lý do trong `errors`.
 
+Mở [Inspect media](http://localhost:8000/uav/#inspect) để chọn ảnh JPEG/PNG hoặc video MP4/WebM, chọn preset và xem bbox cùng lớp phủ vết nứt. FastAPI phục vụ webapp và API trên cùng địa chỉ. Các tab Live inspection và Building analysis dùng dữ liệu mô phỏng UAV.
+
+Video phát trong trình duyệt. Khi chạy kiểm tra, trình duyệt gửi một khung JPEG mỗi giây qua API ảnh. Với clip dài hơn 60 giây, web lấy tối đa 60 khung cách đều. Khung lớn được thu nhỏ theo tỷ lệ để cạnh dài tối đa 1920 px. Chọn một mục trong **Inspected frame** để tua video đến mốc đó và xem kết quả trên khung tĩnh tương ứng.
+
 ```powershell
 curl.exe -F "image=@anh.jpg" -F "preset=demo_960_quality" http://localhost:8000/api/v1/inspect
 ```

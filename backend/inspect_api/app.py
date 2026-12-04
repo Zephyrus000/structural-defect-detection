@@ -24,6 +24,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from . import pipeline
 from .pipeline import DEFAULT_PRESET, PRESETS, ROI_SIZE, InputError
@@ -117,6 +118,10 @@ def create_app(config: Optional[dict] = None, load: Optional[Callable] = None) -
         if entry is None or entry["mask"] is None:
             return error(404, "not_found", "Không có mask cho kết quả này")
         return Response(entry["mask"], media_type="image/png")
+
+    web_directory = Path(__file__).resolve().parents[2] / "web" / "uav"
+    if web_directory.is_dir():
+        app.mount("/uav", StaticFiles(directory=web_directory, html=True), name="uav")
 
     return app
 

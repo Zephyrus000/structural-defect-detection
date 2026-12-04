@@ -224,6 +224,7 @@ docs/
 data/
 .claude/
 artifacts/models/
+backend/models/
 artifacts/runs/
 artifacts/data/
 retrain_needed.txt

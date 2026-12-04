@@ -10,6 +10,7 @@
   <script src="review-store.js" defer></script>
   <script src="scan-view.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="photo-inspection.js" defer></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -49,8 +50,9 @@
       <nav class="primary-nav" aria-label="Inspection views">
         <a href="#live" data-screen="live" aria-current="page"><svg class="icon"><use href="#i-video"/></svg>Live inspection</a>
         <a href="#analysis" data-screen="analysis"><svg class="icon"><use href="#i-cube"/></svg>Building analysis</a>
+        <a href="#inspect" data-screen="inspect"><svg class="icon"><use href="#i-image"/></svg>Inspect media</a>
       </nav>
-      <span class="demo-badge"><span class="status-dot"></span>Simulation</span>
+      <span class="demo-badge" id="simulation-badge"><span class="status-dot"></span>Simulation</span>
     </div>
   </header>
 
@@ -172,7 +174,60 @@
       </div>
     </section>
 
-    <footer class="workspace-footer"><span><span class="status-dot"></span> Demo data</span><span>North Block inspection <span class="copy-separator">/</span> FLT-014</span></footer>
+    <section id="inspect-screen" aria-labelledby="inspect-title" hidden>
+      <div class="screen-heading"><h1 id="inspect-title" tabindex="-1">Inspect media</h1></div>
+      <form class="panel inspect-form" id="inspect-form" action="/api/v1/inspect" method="post" enctype="multipart/form-data">
+        <label for="inspect-image">Photo or video (JPEG, PNG, MP4, WebM)<input id="inspect-image" name="image" type="file" accept="image/jpeg,image/png,video/mp4,video/webm,.jpg,.jpeg,.png,.mp4,.webm" required></label>
+        <label for="inspect-preset">Model preset
+          <select id="inspect-preset" name="preset">
+            <option value="demo_960_quality">960 · Quality</option>
+            <option value="demo_960_fast">960 · Fast</option>
+            <option value="demo_fhd_quality">Full HD · Quality</option>
+          </select>
+        </label>
+        <button class="action primary-action" type="submit">Run inspection</button>
+        <button class="action" id="inspect-cancel" type="button" hidden>Cancel inspection</button>
+      </form>
+      <p id="inspect-status" class="inspect-status" role="status" hidden></p>
+      <section class="panel inspect-video-panel" id="inspect-video-panel" aria-labelledby="inspect-video-title" hidden>
+        <div class="panel-heading">
+          <div class="panel-title"><h2 id="inspect-video-title">Video preview</h2></div>
+          <label id="inspect-frame-control" for="inspect-frame" hidden>Inspected frame <select id="inspect-frame"></select></label>
+        </div>
+        <video id="inspect-video" controls playsinline preload="metadata" aria-label="Uploaded video"></video>
+      </section>
+      <div id="inspect-result" class="work-grid" hidden>
+        <section class="panel photo-panel" aria-labelledby="inspect-photo-title">
+          <div class="panel-heading">
+            <div class="panel-title"><h2 id="inspect-photo-title">Inspected photo</h2></div>
+            <div class="button-group" aria-label="Photo layers">
+              <button type="button" aria-controls="inspect-source" aria-pressed="true">Photo</button>
+              <button type="button" aria-controls="inspect-boxes" aria-pressed="true">Boxes</button>
+              <button type="button" aria-controls="inspect-mask" aria-pressed="true">Mask</button>
+            </div>
+          </div>
+          <div id="inspect-photo-stage" class="inspect-photo-stage">
+            <div id="inspect-source"></div>
+            <div id="inspect-mask" aria-hidden="true"></div>
+            <svg id="inspect-overlay" class="inspect-boxes" aria-hidden="true">
+              <defs>
+                <filter id="inspect-mask-color" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+                  <feColorMatrix values="0 0 0 0 1  0 0 0 0 .72  0 0 0 0 .22  .8 0 0 0 0"/>
+                </filter>
+              </defs>
+              <g id="inspect-boxes"></g>
+            </svg>
+          </div>
+        </section>
+        <section class="panel inspect-findings" aria-labelledby="inspect-findings-title">
+          <h2 id="inspect-findings-title">Results</h2>
+          <p id="inspect-details"></p>
+          <ol id="inspect-detections"></ol>
+        </section>
+      </div>
+    </section>
+
+    <footer class="workspace-footer" id="simulation-footer"><span><span class="status-dot"></span> Demo data</span><span>North Block inspection <span class="copy-separator">/</span> FLT-014</span></footer>
     <p id="announcement" class="sr-only" role="status"></p>
   </main>
 </body>

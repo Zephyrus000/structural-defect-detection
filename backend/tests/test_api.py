@@ -32,6 +32,13 @@ def test_health_ready(client):
                                                  "demo_fhd_quality": True}
 
 
+def test_serves_uav_photo_inspection(client):
+    page = client.get("/uav/", follow_redirects=False)
+    assert page.status_code == 200
+    assert 'id="inspect-form"' in page.text
+    assert client.get("/uav/photo-inspection.js").status_code == 200
+
+
 def test_inspect_contract_and_result_urls(client):
     response = post(client, jpeg())
     assert response.status_code == 200
@@ -67,7 +74,7 @@ def test_no_detections_is_200(fake_service, client):
     (b"\xff\xd8\xff\xe0 broken", {}, 422, "invalid_image"),
     (None, {"preset": "nope"}, 422, "invalid_preset"),
     (b"\xff\xd8\xff" + b"0" * 600_000, {}, 413, "payload_too_large"),
-])
+], ids=["unsupported-type", "invalid-image", "invalid-preset", "upload-too-large"])
 def test_errors_use_contract_format(client, data, form, status, code):
     response = post(client, jpeg() if data is None else data, **form)
     assert response.status_code == status and response.json()["error"]["code"] == code
