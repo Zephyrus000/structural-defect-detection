@@ -1,0 +1,8 @@
+# Backend extras on top of the repo requirements (torch, numpy, Pillow, PyYAML).
+# Versions match the environment named in handoff.md where it gives one.
+ultralytics==8.4.225
+opencv-python-headless>=4.10,<5
+fastapi>=0.115,<1
+uvicorn[standard]>=0.32,<1
+python-multipart>=0.0.20,<1
+httpx>=0.27,<1          # tests only (FastAPI TestClient)
