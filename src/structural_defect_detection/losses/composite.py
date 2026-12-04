@@ -28,7 +28,7 @@ class CompositeLoss(nn.Module):
         if logits.shape != target.shape or logits.shape != valid.shape:
             raise ValueError("Logits, target and valid mask must have the same shape")
         probability = logits.sigmoid()
-        axes = (1, 2, 3)
+        axes = (2, 3) if logits.shape[1] > 1 else (1, 2, 3)
         counts = weights.sum(axes)
         eligible = counts > 0
         if not bool(eligible.any()):
@@ -66,10 +66,11 @@ class CompositeLoss(nn.Module):
             + statistics["ph_weight"] * ph_loss
         )
         components = {"dice": dice, "focal": focal, "ph": ph_loss}
+        crack = probability[:, :1], target[:, :1], valid[:, :1]
         if self.config.cldice_weight:
-            components["cldice"] = soft_cldice_loss(probability, target, valid)
+            components["cldice"] = soft_cldice_loss(*crack)
             total = total + self.config.cldice_weight * components["cldice"]
         if self.config.ecc_weight:
-            components["ecc"] = euler_curve_loss(probability, target, valid)
+            components["ecc"] = euler_curve_loss(*crack)
             total = total + self.config.ecc_weight * components["ecc"]
         return LossOutput(total, components, statistics)

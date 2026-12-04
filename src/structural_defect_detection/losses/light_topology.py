@@ -22,10 +22,18 @@ def _soft_skeleton(image):
 
 
 def soft_cldice_loss(probability, target, valid):
-    probability = probability * valid
-    target = target * valid
-    pred_skeleton = _soft_skeleton(probability) * valid
-    truth_skeleton = _soft_skeleton(target) * valid
+    valid = valid.bool()
+    ignore_neighborhood = F.max_pool2d((~valid).to(probability.dtype), 3, stride=1, padding=1)
+    interior = ignore_neighborhood == 0
+    eligible = (target.bool() & interior).flatten(1).any(1)
+    probability, target = probability[eligible], target[eligible]
+    if not probability.shape[0]:
+        return probability.sum()
+    valid, interior = valid[eligible], interior[eligible]
+    probability = probability.masked_fill(~valid, 0)
+    target = target.masked_fill(~valid, 0)
+    pred_skeleton = _soft_skeleton(probability) * interior
+    truth_skeleton = _soft_skeleton(target) * interior
     axes = (1, 2, 3)
     pred_mass = pred_skeleton.sum(axes)
     truth_mass = truth_skeleton.sum(axes)
@@ -34,8 +42,7 @@ def soft_cldice_loss(probability, target, valid):
     recall = ((truth_skeleton * probability).sum(axes) + eps) / (truth_mass + eps)
     loss = 1 - 2 * precision * recall / (precision + recall)
     positive = truth_mass > 0
-    supervised = valid.flatten(1).any(1)
-    return (loss * positive).sum() / supervised.sum().clamp_min(1)
+    return (loss * positive).sum() / positive.sum().clamp_min(1)
 
 
 def euler_curve(image, thresholds, *, smooth):
@@ -63,11 +70,13 @@ def euler_curve_loss(probability, target, valid):
     pred = probability.unfold(-2, size, size).unfold(-2, size, size)
     truth = target.unfold(-2, size, size).unfold(-2, size, size)
     usable = valid.unfold(-2, size, size).unfold(-2, size, size).all(dim=(-2, -1))
+    indices = usable.nonzero(as_tuple=True)
+    pred = pred[indices]
+    if not pred.shape[0]:
+        return pred.sum()
     thresholds = probability.new_tensor([0.2, 0.35, 0.5, 0.65, 0.8])
     pred_curve = euler_curve(pred, thresholds, smooth=True)
-    expected = euler_curve(truth, thresholds, smooth=False)
+    expected = euler_curve(truth[indices], thresholds, smooth=False)
     error = F.smooth_l1_loss(pred_curve, expected, reduction="none").mean(dim=-1)
-    per_image = (error * usable).flatten(1).sum(1)
-    per_image = per_image / usable.flatten(1).sum(1).clamp_min(1)
-    supervised = valid.flatten(1).any(1)
-    return per_image.sum() / supervised.sum().clamp_min(1)
+    windows_per_roi = usable.flatten(1).sum(1)
+    return (error / windows_per_roi[indices[0]]).sum() / (windows_per_roi > 0).sum()

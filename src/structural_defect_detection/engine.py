@@ -11,7 +11,11 @@ import torch
 from .config import ExperimentConfig
 from .evaluation import Evaluator
 from .losses import CompositeLoss
-from .losses.distillation import binary_distillation_loss, yolo_foreground_loss
+from .losses.distillation import (
+    binary_distillation_loss,
+    roi_multi_teacher_loss,
+    yolo_foreground_loss,
+)
 from .utils import write_json
 
 
@@ -59,7 +63,14 @@ class CheckpointManager:
 
 class Trainer:
     def __init__(
-        self, model, config: ExperimentConfig, data, device, output: Path, identity: dict, teacher=None
+        self,
+        model,
+        config: ExperimentConfig,
+        data,
+        device,
+        output: Path,
+        identity: dict,
+        teacher=None,
     ):
         self.model, self.config, self.data, self.device = model, config, data, device
         self.output, self.identity = output, identity
@@ -151,6 +162,7 @@ class Trainer:
         loader = self.data.train_loader(epoch)
         distillation = self.config.training.distillation
         yolo = distillation.yolo if distillation is not None else None
+        roi_distillation = yolo is not None and self.config.data.train_mode == "resize"
         accumulation = self.config.training.effective_batch // self.config.runtime.micro_batch
         counts, pending, skipped, totals = (
             0,
@@ -174,12 +186,19 @@ class Trainer:
                 )
                 clean = slice(None)
                 clean_count = count
-                if distillation is not None and self.config.data.resolution_augmentation is not None:
+                if (
+                    distillation is not None
+                    and self.config.data.resolution_augmentation is not None
+                ):
                     metadata = [
-                        m for m, keep in zip(batch["metadata"], eligible.tolist(), strict=True) if keep
+                        m
+                        for m, keep in zip(batch["metadata"], eligible.tolist(), strict=True)
+                        if keep
                     ]
                     clean = [
-                        i for i, m in enumerate(metadata) if "resolution_scale" not in m["transform"]
+                        i
+                        for i, m in enumerate(metadata)
+                        if "resolution_scale" not in m["transform"]
                     ]
                     clean_count = len(clean)
                 teacher_logits = None
@@ -194,7 +213,24 @@ class Trainer:
                             teacher_logits = self.teacher(image[clean])
                 # Persistence uses FP32; its discrete CPU pairing never runs in autocast.
                 loss = self.loss(logits, target, valid, self.step, epoch)
-                if teacher_logits is not None:
+                if roi_distillation:
+                    kd, instance_kd, pixels = roi_multi_teacher_loss(
+                        logits,
+                        teacher_logits,
+                        batch["yolo_scores"][eligible].to(self.device),
+                        target,
+                        valid,
+                        temperature=distillation.temperature,
+                        min_confidence=yolo.min_confidence,
+                    )
+                    ramp = min(1.0, (epoch + 1) / 5)
+                    loss.components["distillation"] = kd
+                    loss.components["yolo_distillation"] = instance_kd
+                    yolo_pixels += int(pixels)
+                    loss.total = loss.total + ramp * (
+                        distillation.weight * kd + yolo.weight * instance_kd
+                    )
+                elif teacher_logits is not None:
                     kd = binary_distillation_loss(
                         logits[clean], teacher_logits, valid[clean], distillation.temperature
                     )
@@ -202,9 +238,12 @@ class Trainer:
                     weight = distillation.weight * clean_fraction
                     loss.components["distillation"] = kd * clean_fraction
                     loss.total = (1 - weight) * loss.total + weight * kd
-                if yolo is not None:
+                if yolo is not None and not roi_distillation:
                     lowres_kd, pixels = yolo_foreground_loss(
-                        logits, batch["yolo_scores"][eligible].to(self.device), target, valid,
+                        logits,
+                        batch["yolo_scores"][eligible].to(self.device),
+                        target,
+                        valid,
                         yolo.min_confidence,
                     )
                     yolo_pixels += int(pixels)
@@ -261,7 +300,8 @@ class Trainer:
             validation = evaluator.evaluate(
                 self.data.select("validation"), "validation", self.output
             )
-            score = validation["selection"]["crack_dice"]
+            metric = "macro_dice" if self.config.model.classes else "crack_dice"
+            score = validation["selection"][metric]
             if score is None:
                 raise ValueError("Validation has no valid supervised pixels")
             improved = score > self.best

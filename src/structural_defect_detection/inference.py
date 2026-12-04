@@ -36,9 +36,10 @@ class Predictor:
                 self.device
             )
             result = self.model(tensor).sigmoid().float().cpu()
-            return F.interpolate(result, (height, width), mode="bilinear", align_corners=False)[
-                0, 0
-            ].numpy()
+            probability = F.interpolate(
+                result, (height, width), mode="bilinear", align_corners=False
+            )[0]
+            return (probability if self.config.model.classes else probability[0]).numpy()
         gpu_tiles = self.config.runtime.gpu_tiles
         if gpu_tiles:
             value = torch.from_numpy(np.ascontiguousarray(image)).to(self.device).permute(2, 0, 1)
@@ -62,7 +63,9 @@ class Predictor:
                 inputs = (inputs.float().div_(255) - mean) / std
             if (th, tw) != (h, w):
                 inputs = F.pad(inputs, (0, w - tw, 0, h - th))
-            probabilities = self.model(inputs.to(self.device)).sigmoid().float().to(total.device)[:, 0]
+            probabilities = (
+                self.model(inputs.to(self.device)).sigmoid().float().to(total.device)[:, 0]
+            )
             for (top, left), probability in zip(batch, probabilities, strict=True):
                 th, tw = min(h, height - top), min(w, width - left)
                 total[top : top + th, left : left + tw] += probability[:th, :tw]

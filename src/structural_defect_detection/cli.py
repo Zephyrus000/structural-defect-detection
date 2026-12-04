@@ -220,10 +220,11 @@ def execute(args):
         if args.layout is not None or args.max_samples is not None:
             raise ValueError("train --layout/--max-samples require --dry-run")
         result = runner.run(args.run_id, args.resume, args.retry)
+        metric = "macro_dice" if config.model.classes else "crack_dice"
         return {
             "run_id": result["run_id"],
             "status": result["status"],
-            "best_validation_dice": result["best_validation"]["selection"]["crack_dice"],
+            "best_validation_dice": result["best_validation"]["selection"][metric],
         }
     if args.command == "evaluate":
         result = runner.evaluate(args.checkpoint, args.split, args.output)
@@ -251,17 +252,27 @@ def execute(args):
             sample_id = (
                 path.relative_to(args.input).as_posix() if args.input.is_dir() else path.name
             )
-            writer.write(
-                image,
-                predictor.predict(image),
-                {
-                    "sample_id": sample_id,
-                    "dataset_id": "inference",
-                    "image": str(path),
-                    "mode": config.evaluation.mode,
-                    "size": list(config.data.size),
-                },
-            )
+            probability = predictor.predict(image)
+            metadata = {
+                "sample_id": sample_id,
+                "dataset_id": "inference",
+                "image": str(path),
+                "mode": config.evaluation.mode,
+                "size": list(config.data.size),
+            }
+            if config.model.classes:
+                for name, channel in zip(config.model.classes, probability, strict=True):
+                    writer.write(
+                        image,
+                        channel,
+                        metadata
+                        | {
+                            "sample_id": f"{sample_id}/{name}",
+                            "class_name": name,
+                        },
+                    )
+            else:
+                writer.write(image, probability, metadata)
         write_json(
             args.output / "prediction_run.json",
             {

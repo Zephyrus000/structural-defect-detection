@@ -21,6 +21,7 @@ class SourceConfig:
     foreground_values: tuple[int, ...] = (255,)
     background_values: tuple[int, ...] = (0,)
     ignore_values: tuple[int, ...] = (128,)
+    label_class: str | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -57,6 +58,7 @@ class ModelConfig:
     decoder_channels: int = 32
     dropout: float = 0.0
     init_weights: str | None = None
+    classes: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -92,9 +94,10 @@ class OptimizerConfig:
 @dataclasses.dataclass(frozen=True)
 class YoloDistillationConfig:
     cache_dir: str
-    checkpoint_sha256: str
+    checkpoint_sha256: str | None = None
     weight: float = 0.1
     min_confidence: float = 0.7
+    checkpoint: str | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -154,6 +157,11 @@ class ExperimentConfig:
 
     def to_dict(self) -> dict:
         value = dataclasses.asdict(self)
+        if not self.model.classes:
+            value["model"].pop("classes")
+        for source in value["data"]["sources"]:
+            if source["label_class"] is None:
+                source.pop("label_class")
         if self.data.resolution_augmentation is None:
             value["data"].pop("resolution_augmentation")
         elif self.data.resolution_augmentation.long_edges is None:
@@ -162,6 +170,11 @@ class ExperimentConfig:
             value["training"].pop("distillation")
         elif self.training.distillation.yolo is None:
             value["training"]["distillation"].pop("yolo")
+        else:
+            yolo = value["training"]["distillation"]["yolo"]
+            for key in ("checkpoint_sha256", "checkpoint"):
+                if yolo[key] is None:
+                    yolo.pop(key)
         return json.loads(json.dumps(value))
 
     @property
@@ -262,6 +275,17 @@ def validate(cfg: ExperimentConfig) -> ExperimentConfig:
     m, d, t, r, e, ph = cfg.model, cfg.data, cfg.training, cfg.runtime, cfg.evaluation, cfg.loss.ph
     require(bool(d.sources), "At least one source is required")
     require(len({s.name for s in d.sources}) == len(d.sources), "Duplicate source names")
+    if m.classes:
+        require(m.classes == ("crack", "spalling", "moisture"), "Invalid CUBIT mask class order")
+        require(
+            {s.label_class for s in d.sources} == set(m.classes),
+            "Three-class training needs sources with an explicit label_class for each class",
+        )
+        require(d.train_mode == e.mode == "resize", "Three-class segmentation requires ROI resize")
+        require(ph.weight == 0, "PH is disabled for three-class segmentation")
+        require(all(s.weight >= 1 for s in d.sources), "ROI repeat weights must be at least one")
+    else:
+        require(all(s.label_class is None for s in d.sources), "label_class requires model.classes")
     for source in d.sources:
         require(source.weight > 0, "Source weight must be positive")
         sets = [
@@ -304,7 +328,7 @@ def validate(cfg: ExperimentConfig) -> ExperimentConfig:
     require(min(d.size) >= 8, "Input size must be at least 8")
     require(len(d.mean) == len(d.std) == 3 and min(d.std) > 0, "Invalid RGB normalization")
     require(m.name in ("hybrid", "cnn_only"), "Unknown model")
-    require(m.cnn in ("standard", "efficient"), "Unknown CNN encoder")
+    require(m.cnn in ("standard", "efficient", "depthwise"), "Unknown CNN encoder")
     require(
         len(m.channels) >= 2 and min(m.channels) >= 4, "CNN requires >=2 levels with >=4 channels"
     )
@@ -329,14 +353,24 @@ def validate(cfg: ExperimentConfig) -> ExperimentConfig:
         require(t.distillation.temperature > 0, "Distillation temperature must be positive")
         if t.distillation.yolo is not None:
             yolo = t.distillation.yolo
-            require(
-                d.resolution_augmentation is not None and d.resolution_augmentation.long_edges,
-                "YOLO distillation requires resolution_augmentation.long_edges",
-            )
+            if d.train_mode == "resize":
+                require(d.resolution_augmentation is None, "ROI cache requires fixed input size")
+                require(bool(yolo.checkpoint), "ROI distillation requires a YOLO checkpoint path")
+            else:
+                require(
+                    d.resolution_augmentation is not None and d.resolution_augmentation.long_edges,
+                    "YOLO distillation requires resolution_augmentation.long_edges",
+                )
+                require(
+                    bool(yolo.checkpoint_sha256), "Camera cache requires a YOLO checkpoint hash"
+                )
             require(bool(yolo.cache_dir.strip()), "YOLO distillation requires a score cache")
             require(
-                len(yolo.checkpoint_sha256) == 64
-                and all(c in "0123456789abcdef" for c in yolo.checkpoint_sha256),
+                yolo.checkpoint_sha256 is None
+                or (
+                    len(yolo.checkpoint_sha256) == 64
+                    and all(c in "0123456789abcdef" for c in yolo.checkpoint_sha256)
+                ),
                 "YOLO checkpoint SHA256 must be 64 lowercase hexadecimal characters",
             )
             require(0 < yolo.weight < 1, "YOLO distillation weight must be between 0 and 1")
@@ -362,7 +396,8 @@ def validate(cfg: ExperimentConfig) -> ExperimentConfig:
             ph.weight,
             cfg.loss.cldice_weight,
             cfg.loss.ecc_weight,
-        ) >= 0,
+        )
+        >= 0,
         "Negative loss weight",
     )
     require(

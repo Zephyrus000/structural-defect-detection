@@ -1,0 +1,15 @@
+base: cubit_hybrid_3class_roi_512_e100.yaml
+model:
+  name: cnn_only
+  cnn: depthwise
+  channels: [16, 32, 64, 96]
+  embed_dim: 64
+  heads: 4
+  decoder_channels: 16
+loss:
+  ecc_weight: 0
+training:
+  distillation:
+    teacher_checkpoint: .cache/cubit_seg_roi_3class/runs/hybrid_roi_3class_512_e100/checkpoints/best.pt
+    weight: 0.3
+    temperature: 2

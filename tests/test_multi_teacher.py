@@ -10,7 +10,10 @@ from structural_defect_detection.config import ConfigLoader
 from structural_defect_detection.data import DataModule
 from structural_defect_detection.data.yolo_cache import score_path
 from structural_defect_detection.experiments import ExperimentRunner
-from structural_defect_detection.losses.distillation import yolo_foreground_loss
+from structural_defect_detection.losses.distillation import (
+    roi_multi_teacher_loss,
+    yolo_foreground_loss,
+)
 from structural_defect_detection.utils import file_hash
 
 
@@ -25,6 +28,25 @@ def test_yolo_loss_uses_only_confident_valid_label_agreement():
     torch.testing.assert_close(
         student.grad, torch.tensor([[[[0.5 - 230 / 255, 0.0, 0.0, 0.0]]]])
     )
+
+
+def test_roi_kd_filters_errors_and_uses_yolo_confidence_as_weight():
+    student = torch.zeros((1, 1, 1, 6), requires_grad=True)
+    hybrid = torch.tensor([[[[5., -5., -5., 5., 5., 5.]]]], requires_grad=True)
+    target = torch.tensor([[[[1, 1, 0, 0, 1, 0]]]], dtype=torch.bool)
+    scores = torch.tensor([[[[102, 180, 220, 0, 255, 0]]]], dtype=torch.uint8)
+    valid = torch.tensor([[[[1, 1, 1, 1, 0, 1]]]], dtype=torch.bool)
+    hybrid_loss, yolo_loss, pixels = roi_multi_teacher_loss(
+        student, hybrid, scores, target, valid, temperature=2, min_confidence=.35
+    )
+    dh, = torch.autograd.grad(hybrid_loss, student, retain_graph=True)
+    assert dh[0, 0, 0, 0] < 0 and dh[0, 0, 0, 2] > 0
+    assert dh[0, 0, 0, [1, 3, 4, 5]].count_nonzero() == 0
+    yolo_loss.backward()
+    assert pixels.item() == 2
+    assert student.grad[0, 0, 0, 0] < 0 and student.grad[0, 0, 0, 1] < 0
+    assert student.grad[0, 0, 0, 2:].count_nonzero() == 0
+    assert hybrid.grad is None
 
 
 def test_multi_teacher_cache_aligns_and_is_training_only(real_config, tmp_path):

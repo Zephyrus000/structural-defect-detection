@@ -1,0 +1,12 @@
+base: cubit_cnn_depthwise_roi_kd.yaml
+model:
+  channels: [16, 32, 64, 96]
+  embed_dim: 64
+  decoder_channels: 16
+training:
+  distillation:
+    yolo:
+      checkpoint: .cache/cubit_seg_roi_512/runs/yolo11n_seg_cubit_roi_512_e100/weights/best.pt
+      cache_dir: .cache/cubit_seg_roi_512/yolo_roi_cache
+      weight: 0.15
+      min_confidence: 0.35

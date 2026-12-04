@@ -113,10 +113,11 @@ def main() -> None:
     (meta_dir / "last_retrain.txt").write_text(f"{now_iso}\n", encoding="utf-8")
     shutil.copy2(run_dir / "model_results.png", reports_dir / "model_results.png")
 
+    selection = result["best_validation"]["selection"]
     logger.info(
         "Training complete: model=v-%s, best_val_dice=%.4f, best_val_iou=%.4f",
         model_hash,
-        result["best_validation"]["selection"]["crack_dice"],
+        selection.get("macro_dice", selection.get("crack_dice")),
         result["best_validation"]["overall"]["iou"],
     )
 

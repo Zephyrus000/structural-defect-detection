@@ -11,21 +11,39 @@ from torchvision.models.swin_transformer import SwinTransformerBlock
 from ..config import ModelConfig
 
 
+def _depthwise_separable(incoming: int, outgoing: int, stride: int = 1) -> nn.Sequential:
+    return nn.Sequential(
+        nn.Conv2d(incoming, incoming, 3, stride, 1, groups=incoming, bias=False),
+        nn.Conv2d(incoming, outgoing, 1, bias=False),
+    )
+
+
 class ConvBlock(nn.Module):
-    def __init__(self, incoming: int, outgoing: int, stride: int = 1, efficient: bool = False):
+    def __init__(
+        self,
+        incoming: int,
+        outgoing: int,
+        stride: int = 1,
+        efficient: bool = False,
+        *,
+        depthwise: bool = False,
+    ):
         super().__init__()
-        if efficient:
-            first = nn.Sequential(
-                nn.Conv2d(incoming, incoming, 3, stride, 1, groups=incoming, bias=False),
-                nn.Conv2d(incoming, outgoing, 1, bias=False),
-            )
-        else:
-            first = nn.Conv2d(incoming, outgoing, 3, stride, 1, bias=False)
+        first = (
+            _depthwise_separable(incoming, outgoing, stride)
+            if efficient or depthwise
+            else nn.Conv2d(incoming, outgoing, 3, stride, 1, bias=False)
+        )
+        second = (
+            _depthwise_separable(outgoing, outgoing)
+            if depthwise
+            else nn.Conv2d(outgoing, outgoing, 3, padding=1, bias=False)
+        )
         self.layers = nn.Sequential(
             first,
             nn.GroupNorm(math.gcd(outgoing, 8), outgoing),
             nn.GELU(),
-            nn.Conv2d(outgoing, outgoing, 3, padding=1, bias=False),
+            second,
             nn.GroupNorm(math.gcd(outgoing, 8), outgoing),
             nn.GELU(),
         )
@@ -52,7 +70,8 @@ class CNNEncoder(nn.Module):
                     3 if i == 0 else channels[i - 1],
                     c,
                     1 if i == 0 else 2,
-                    config.cnn == "efficient",
+                    efficient=config.cnn == "efficient",
+                    depthwise=config.cnn == "depthwise",
                 )
                 for i, c in enumerate(channels)
             ]
@@ -104,9 +123,15 @@ class SegmentationDecoder(nn.Module):
         self.blocks = nn.ModuleList()
         incoming = config.embed_dim
         for skip_channels in reversed(config.channels[: config.feature_level]):
-            self.blocks.append(ConvBlock(incoming + skip_channels, config.decoder_channels))
+            self.blocks.append(
+                ConvBlock(
+                    incoming + skip_channels,
+                    config.decoder_channels,
+                    depthwise=config.cnn == "depthwise",
+                )
+            )
             incoming = config.decoder_channels
-        self.head = nn.Conv2d(incoming, 1, 1)
+        self.head = nn.Conv2d(incoming, len(config.classes) or 1, 1)
 
     def forward(self, processed, skips, output_size):
         for block, skip in zip(self.blocks, reversed(skips), strict=True):

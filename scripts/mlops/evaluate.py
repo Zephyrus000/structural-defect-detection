@@ -54,24 +54,24 @@ def render_performance_html(metrics: dict) -> str:
   <div class="card">
     <h1>Model Performance Report</h1>
     <p><strong>Project:</strong> Structural Defect Detection (COS40007 — Group 2) &middot;
-       <strong>Model Version:</strong> {metrics['model_version']} &middot;
-       <strong>Data Version:</strong> {metrics['data_version']} &middot;
-       <strong>Generated:</strong> {metrics['timestamp']}</p>
+       <strong>Model Version:</strong> {metrics["model_version"]} &middot;
+       <strong>Data Version:</strong> {metrics["data_version"]} &middot;
+       <strong>Generated:</strong> {metrics["timestamp"]}</p>
     <div class="grid">
-      <div class="kpi"><div class="kpi-label">Validation Dice</div><div class="kpi-val">{m['best_val_dice']:.4f}</div></div>
-      <div class="kpi"><div class="kpi-label">Validation IoU</div><div class="kpi-val">{m['best_val_iou']:.4f}</div></div>
-      <div class="kpi"><div class="kpi-label">Final Train Loss</div><div class="kpi-val">{m['final_train_loss']:.4f}</div></div>
-      <div class="kpi"><div class="kpi-label">Precision / Recall</div><div class="kpi-val">{m['precision']:.3f} / {m['recall']:.3f}</div></div>
+      <div class="kpi"><div class="kpi-label">Validation Dice</div><div class="kpi-val">{m["best_val_dice"]:.4f}</div></div>
+      <div class="kpi"><div class="kpi-label">Validation IoU</div><div class="kpi-val">{m["best_val_iou"]:.4f}</div></div>
+      <div class="kpi"><div class="kpi-label">Final Train Loss</div><div class="kpi-val">{m["final_train_loss"]:.4f}</div></div>
+      <div class="kpi"><div class="kpi-label">Precision / Recall</div><div class="kpi-val">{m["precision"]:.3f} / {m["recall"]:.3f}</div></div>
     </div>
   </div>
   <div class="card">
     <h2>Detailed Evaluation Metrics</h2>
     <table>
       <tr><th>Metric</th><th>Value</th></tr>
-      <tr><td>Checkpoint File</td><td>artifacts/models/best.pt ({metrics['checkpoint_size_kb']:.1f} KB)</td></tr>
-      <tr><td>Epochs Completed</td><td>{metrics['epochs']}</td></tr>
-      <tr><td>Validation Samples</td><td>{m['valid_samples']}</td></tr>
-      <tr><td>Window Betti-0 MAE (Topology)</td><td>{m['window_betti0_mae'] if m['window_betti0_mae'] is not None else 'N/A'}</td></tr>
+      <tr><td>Checkpoint File</td><td>artifacts/models/best.pt ({metrics["checkpoint_size_kb"]:.1f} KB)</td></tr>
+      <tr><td>Epochs Completed</td><td>{metrics["epochs"]}</td></tr>
+      <tr><td>Validation Samples</td><td>{m["valid_samples"]}</td></tr>
+      <tr><td>Window Betti-0 MAE (Topology)</td><td>{m["window_betti0_mae"] if m["window_betti0_mae"] is not None else "N/A"}</td></tr>
     </table>
   </div>
   <div class="card">
@@ -124,7 +124,9 @@ def main() -> None:
         "checkpoint_size_kb": round(ckpt_path.stat().st_size / 1024.0, 2),
         "metrics": {
             "final_train_loss": float(history[-1]["training"]["total"]),
-            "best_val_dice": float(val["selection"]["crack_dice"]),
+            "best_val_dice": float(
+                val["selection"].get("macro_dice", val["selection"].get("crack_dice"))
+            ),
             "best_val_iou": float(overall["iou"]),
             "precision": float(overall.get("precision") or 0.0),
             "recall": float(overall.get("recall") or 0.0),

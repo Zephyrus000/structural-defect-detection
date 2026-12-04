@@ -92,9 +92,14 @@ class TrainingProbe:
             "forward_backward_ms": (time.perf_counter() - started) * 1000,
             "optimizer_steps": 0,
         }
-        probabilities = logits.detach().float().sigmoid().cpu().numpy()[:, 0]
+        channel = tensors["valid"].flatten(2).any(dim=2).long().argmax(dim=1)
+        probabilities = (
+            logits.detach()
+            .float()
+            .sigmoid()[torch.arange(len(channel), device=channel.device), channel]
+        )
         self.model.zero_grad(set_to_none=True)
-        return report, probabilities
+        return report, probabilities.cpu().numpy()
 
 
 class DryRunRunner:
@@ -160,8 +165,9 @@ class DryRunRunner:
                         write_json(path, preview)
                         key = path.stem
                         Image.fromarray(rgb).save(path.parent / f"{key}_input.png")
+                        channel = sample["valid"].flatten(1).any(dim=1).long().argmax().item()
                         for name in ("target", "valid"):
-                            mask = sample[name][0].numpy().astype(np.uint8) * 255
+                            mask = sample[name][channel].numpy().astype(np.uint8) * 255
                             Image.fromarray(mask).save(path.parent / f"{key}_{name}.png")
                     pending.clear()
                     write_json(output / "report.json", report)

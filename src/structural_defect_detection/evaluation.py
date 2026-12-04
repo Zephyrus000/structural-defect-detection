@@ -105,6 +105,8 @@ class Evaluator:
         self, records, split: str, output: Path | None = None, save_predictions: bool = False
     ) -> dict:
         groups, domains, samples = defaultdict(list), defaultdict(list), []
+        classes = self.config.model.classes
+        class_rows = defaultdict(list)
         writer = (
             PredictionWriter(output / "predictions", self.config.evaluation.threshold)
             if output and save_predictions
@@ -114,6 +116,8 @@ class Evaluator:
             probability = self.predictor.predict(image)
             if not np.isfinite(probability).all():
                 raise FloatingPointError("Non-finite prediction")
+            if classes:
+                probability = probability[classes.index(source.label_class)]
             prediction = probability >= self.config.evaluation.threshold
             metrics = SegmentationMetrics.sample(prediction, target, valid)
             metrics.update(
@@ -129,6 +133,9 @@ class Evaluator:
             groups[source.name].append(metrics)
             domains[metrics["domain"]].append(metrics)
             samples.append(metrics)
+            if classes:
+                metrics["class_name"] = source.label_class
+                class_rows[source.label_class].append(metrics)
             if writer and len(samples) <= self.config.evaluation.prediction_samples:
                 writer.write(
                     image,
@@ -161,6 +168,20 @@ class Evaluator:
                 "topology_window": self.config.evaluation.topology_window,
             },
         }
+        if classes:
+            by_class = result["classes"] = {name: summarize(class_rows[name]) for name in classes}
+            available = [
+                metric["dice"] for metric in by_class.values() if metric["dice"] is not None
+            ]
+            if split == "validation" and len(available) != len(classes):
+                raise ValueError(
+                    "Three-class checkpoint selection requires validation for every class"
+                )
+            for metrics in by_class.values():
+                pixels = metrics["valid_pixels"]
+                metrics["accuracy"] = (metrics["tp"] + metrics["tn"]) / pixels if pixels else None
+            result["selection"] = {"macro_dice": float(np.mean(available)) if available else None}
+            result["policy"]["selection"] = "macro class mean of per-ROI Dice"
         if output:
             write_json(output / f"{split}_metrics.json", result)
         return result

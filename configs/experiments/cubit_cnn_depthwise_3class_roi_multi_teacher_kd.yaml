@@ -1,0 +1,8 @@
+base: cubit_cnn_depthwise_3class_roi_kd.yaml
+training:
+  distillation:
+    yolo:
+      checkpoint: .cache/cubit_seg_roi_3class/runs/yolo11n_seg_cubit_3class_roi_512_e100/weights/best.pt
+      cache_dir: .cache/cubit_seg_roi_3class/yolo_roi_cache
+      weight: 0.15
+      min_confidence: 0.35

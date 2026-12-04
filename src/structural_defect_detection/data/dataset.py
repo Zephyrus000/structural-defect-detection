@@ -24,7 +24,9 @@ def downsample_patch(image, target, valid, size, min_crack_coverage):
     output_size = (width, height)
     image = np.array(Image.fromarray(image).resize(output_size, Image.Resampling.BOX))
     coverage = np.asarray(
-        Image.fromarray((target & valid).astype(np.float32)).resize(output_size, Image.Resampling.BOX)
+        Image.fromarray((target & valid).astype(np.float32)).resize(
+            output_size, Image.Resampling.BOX
+        )
     )
     validity = np.asarray(
         Image.fromarray(valid.astype(np.float32)).resize(output_size, Image.Resampling.BOX)
@@ -49,6 +51,7 @@ class SegmentationDataset(Dataset):
     def transform(self, image, target, valid, source, row):
         """Apply the training transforms to an annotated image, including raw-data probes."""
         cfg = self.config.data
+        classes = self.config.model.classes
         original = image.shape[:2]
         seed = int(
             stable_hash([self.config.training.seed, self.epoch, source.name, row["sample_id"]])[
@@ -63,6 +66,14 @@ class SegmentationDataset(Dataset):
         yolo = distillation.yolo if distillation is not None and row["split"] == "train" else None
         score_crop = None
         if cfg.train_mode == "resize":
+            if yolo is not None:
+                path = Path(yolo.cache_dir) / score_path(source, row)
+                with Image.open(path) as handle:
+                    mode = "RGB" if classes else "L"
+                    if original != (h, w) or handle.mode != mode or handle.size != (w, h):
+                        raise ValueError(f"YOLO scores must match the prepared ROI: {path}")
+                    scores = torch.from_numpy(np.array(handle))
+                    score_crop = scores.movedim(-1, 0) if classes else scores[None]
             image = image_tensor(image, cfg.mean, cfg.std)
             target = torch.from_numpy(target.copy()).float()[None]
             valid = torch.from_numpy(valid.copy())[None]
@@ -111,8 +122,12 @@ class SegmentationDataset(Dataset):
                     foreground = np.flatnonzero(target & valid)
                     if foreground.size:
                         y, x = divmod(int(foreground_rng.choice(foreground)), frame_w)
-                        top = int(foreground_rng.integers(max(0, y - crop_h + 1), min(y, max_top) + 1))
-                        left = int(foreground_rng.integers(max(0, x - crop_w + 1), min(x, max_left) + 1))
+                        top = int(
+                            foreground_rng.integers(max(0, y - crop_h + 1), min(y, max_top) + 1)
+                        )
+                        left = int(
+                            foreground_rng.integers(max(0, x - crop_w + 1), min(x, max_left) + 1)
+                        )
             region = np.s_[top : top + crop_h, left : left + crop_w]
             image, target, valid = image[region], target[region], valid[region]
             edge = record.get("resolution_long_edge")
@@ -143,6 +158,13 @@ class SegmentationDataset(Dataset):
                     image, target, valid = (x.flip(axis) for x in (image, target, valid))
                     flips.append(axis)
         record["flips"] = flips
+        if classes:
+            channel = classes.index(source.label_class)
+            class_target = target.new_zeros((len(classes), h, w))
+            class_valid = valid.new_zeros(class_target.shape)
+            class_target[channel] = target[0]
+            class_valid[channel] = valid[0]
+            target, valid = class_target, class_valid
         sample = {
             "image": image,
             "target": target,
@@ -181,7 +203,18 @@ class DataModule:
         dataset = SegmentationDataset(records, self.config, epoch)
         generator = torch.Generator().manual_seed(self.config.training.seed + epoch)
         counts = Counter(s.name for s, _ in records)
-        if len(counts) == 1:
+        if self.config.model.classes:
+            # Keep every ROI once, then repeat the configured minority sources.
+            indices = torch.arange(len(records))
+            extras = []
+            for source in self.config.data.sources:
+                repeats = round(counts[source.name] * (source.weight - 1))
+                if repeats:
+                    pool = torch.tensor([i for i, (s, _) in enumerate(records) if s == source])
+                    extras.append(pool[torch.randint(len(pool), (repeats,), generator=generator)])
+            indices = torch.cat([indices, *extras])
+            sampler = indices[torch.randperm(len(indices), generator=generator)].tolist()
+        elif len(counts) == 1:
             sampler = RandomSampler(dataset, generator=generator)
         else:
             weights = [s.weight / counts[s.name] for s, _ in records]

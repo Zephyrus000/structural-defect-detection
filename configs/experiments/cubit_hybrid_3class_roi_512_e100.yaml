@@ -1,0 +1,20 @@
+base: cubit_hybrid_roi_512_e100.yaml
+data:
+  sources:
+    - name: cubit-inseg-roi
+      root: .cache/cubit_seg_roi_512/dataset
+      manifest: manifest_3class.csv
+      label_class: crack
+    - name: cubit-inseg-spalling-roi
+      root: .cache/cubit_spalling_roi_512_ready
+      manifest: manifest_3class.csv
+      label_class: spalling
+    - name: cubit-det-moisture-roi
+      root: .cache/cubit_moisture_roi_512_ready
+      manifest: manifest_3class.csv
+      label_class: moisture
+      weight: 3
+model:
+  classes: [crack, spalling, moisture]
+output:
+  root: .cache/cubit_seg_roi_3class/runs

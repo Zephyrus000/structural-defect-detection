@@ -30,6 +30,8 @@ def _load_distillation_teacher(config: ExperimentConfig, device, identity: dict)
     identity["teacher_checkpoint_hash"] = file_hash(checkpoint)
     state = CheckpointManager.load(checkpoint)
     teacher = ConfigLoader.from_dict(state["config"])
+    if teacher.model.classes != config.model.classes:
+        raise ValueError("Teacher and student must use the same segmentation classes and order")
     if (teacher.data.mean, teacher.data.std) != (config.data.mean, config.data.std):
         raise ValueError("Teacher and student must use the same RGB normalization")
     with torch.random.fork_rng(devices=[]):

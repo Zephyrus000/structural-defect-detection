@@ -1,0 +1,38 @@
+data:
+  sources:
+    - name: cubit-inseg-roi
+      root: .cache/cubit_seg_roi_512/dataset
+      manifest: manifest.csv
+  train_mode: resize
+  size: [512, 512]
+  augment: true
+model:
+  name: hybrid
+  cnn: efficient
+  channels: [32, 64, 128, 128]
+  feature_level: 3
+  init_weights: null
+loss:
+  dice_weight: 1.0
+  focal_weight: 1.0
+  cldice_weight: 0.05
+  ecc_weight: 0.01
+  ph:
+    weight: 0.0
+training:
+  epochs: 100
+  effective_batch: 8
+  early_stop_patience: 0
+  optimizer:
+    lr: 0.00015
+evaluation:
+  threshold: 0.5
+  mode: resize
+runtime:
+  device: cuda:0
+  workers: 4
+  micro_batch: 8
+  amp: true
+  amp_dtype: bfloat16
+output:
+  root: .cache/cubit_seg_roi_512/runs
