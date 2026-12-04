@@ -1,0 +1,19 @@
+model: D:/structural-defect-detection/.cache/detection_weights/yolo11n.pt
+data: D:/structural-defect-detection/data/CUBIT-Det/prepared/yolo11/data.yaml
+project: D:/structural-defect-detection/artifacts/detection
+name: cubit-det-yolo11n-1080-bf16
+exist_ok: true
+device: 0
+epochs: 150
+patience: 0
+imgsz: 1080  # The native trainer aligns this to 1088 for stride 32.
+amp: bf16
+batch: 8
+nbs: 64
+workers: 4
+cache: false
+seed: 42
+deterministic: true
+save: true
+save_period: 10
+val: true

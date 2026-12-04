@@ -1,0 +1,24 @@
+# Run from the repository root with yolo detect train cfg=configs/detection/yolo26/yolo26n_p2_finetune.yaml.
+task: detect
+mode: train
+model: yolo26n-p2.yaml
+pretrained: .cache/detection_weights/yolo26n.pt
+data: data/CUBIT-Det/prepared/yolo11/data.yaml
+
+epochs: 150
+patience: 100
+imgsz: 960  # Match the existing YOLO11n baseline image size.
+batch: 8  # Physical microbatch on the single local GPU.
+nbs: 64  # Nominal batch after gradient accumulation, matching the YOLO11n baseline.
+workers: 2
+device: 0
+amp: bf16
+seed: 42
+nms: false
+
+project: D:/structural-defect-detection/artifacts/detection
+name: cubit-det-yolo26n-p2-960-bf16
+save: true
+save_period: 10
+val: true
+plots: true

@@ -1,0 +1,23 @@
+backend: yolo26
+model:
+  architecture: student
+  image_size: [1088, 1920]
+training:
+  epochs: 120
+  effective_batch: 8
+  optimizer:
+    lr: 0.001
+    weight_decay: 0.0005
+  distillation:
+    teacher_checkpoint: artifacts/detection/cubit-y26l-teacher/checkpoints/best.pt
+    feature_start: 5
+    feature_ramp: 5
+    feature_weight: 1.0
+    cross_start: 10
+    cross_ramp: 10
+    cross_weight: 0.5
+    box_weight: 1.0
+runtime:
+  device: cuda:0
+  micro_batch: 1
+  amp: false

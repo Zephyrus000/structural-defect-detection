@@ -1,0 +1,23 @@
+services:
+  pi3:
+    image: sdd-pi3:${SDD_PI_ARCH:-amd64}
+    platform: linux/${SDD_PI_ARCH:-amd64}
+    build:
+      context: .
+      dockerfile: Dockerfile.pi3
+    init: true
+    cpus: 4.0
+    mem_limit: ${SDD_PI_MEMORY:-768m}
+    memswap_limit: ${SDD_PI_MEMORY:-768m}
+    environment:
+      OMP_NUM_THREADS: "4"
+      OPENBLAS_NUM_THREADS: "4"
+      MKL_NUM_THREADS: "4"
+    volumes:
+      - type: bind
+        source: .
+        target: /workspace
+        read_only: true
+      - type: bind
+        source: ./.cache/pi3-predictions
+        target: /predictions

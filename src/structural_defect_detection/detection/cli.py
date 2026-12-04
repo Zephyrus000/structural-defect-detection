@@ -7,6 +7,7 @@ import numpy as np
 import torch
 from PIL import Image
 
+from ..config import ConfigLoader
 from ..data.manifest import safe_path
 from ..utils import file_hash, resolve_device, seed_everything, write_json
 from .config import load_config
@@ -34,9 +35,17 @@ def register(commands):
             command.add_argument("--split", choices=("validation", "test"), required=True)
         if name == "predict":
             command.add_argument("--input", type=Path, required=True)
+            command.add_argument("--benchmark", action="store_true", help="Measure YOLO26 latency")
 
 
 def execute(args):
+    settings = ConfigLoader._read(args.config)
+    if settings.get("backend") == "yolo26":
+        from .yolo26.cli import execute as execute_yolo26
+
+        return execute_yolo26(args, settings)
+    if getattr(args, "benchmark", False):
+        raise ValueError("--benchmark requires a YOLO26 configuration")
     cfg = load_config(args.config, args.machine, args.overrides)
     if args.action == "audit":
         report = audit_release(cfg)

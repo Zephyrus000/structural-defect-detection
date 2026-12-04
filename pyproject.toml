@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "ruff>=0.17.1,<1"]
+yolo26 = ["ultralytics==8.4.225"]
 
 [project.scripts]
 sdd = "structural_defect_detection.cli:main"
