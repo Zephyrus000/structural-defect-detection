@@ -1,631 +1,179 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AeroInspect</title>
-<!-- Built from Figma "UAV page": frames "AeroInspect · Live Inspection" and "AeroInspect · Building Analysis" (1440×900). -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg: #10141D; --panel: #171D29; --line: #2C374A; --row-line: #253042;
-    --card: #131C2B; --card-line: #2E405B; --btn: #1B2C47; --btn-line: #354966;
-    --text: #EEF2FA; --text-2: #B6C2D5; --muted: #93A3BB;
-    --blue: #8DB7FF; --blue-text: #B8D3FF; --id: #A2BEEA;
-    --amber: #FFCA76; --pink: #FF9CAE; --green: #62D9AA;
-    --sans: Inter, "Segoe UI", system-ui, sans-serif;
-    --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
-  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-  button:focus-visible, canvas:focus-visible, a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-  .i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
-  .mono { font-family: var(--mono); }
-  [hidden] { display: none !important; }
-
-  /* header */
-  .top { position: relative; height: 66px; display: flex; align-items: center; justify-content: space-between; padding: 0 36.5px; border-bottom: 1px solid #1D2532; }
-  .brand { display: flex; align-items: center; gap: 10.5px; font-size: 18.88px; font-weight: 700; }
-  .brand-tile { width: 33px; height: 33px; border-radius: 9px; background: #203557; border: 1px solid #37527C; display: grid; place-items: center; color: var(--blue-text); }
-  .brand-tile .i { width: 22px; height: 22px; stroke-width: 1.65; }
-  .brand span { color: var(--blue-text); }
-  .tabs { position: absolute; left: 50%; top: 11.5px; transform: translateX(-50%); display: flex; gap: 11.5px; }
-  .tab { height: 43px; padding: 0 12px; display: flex; align-items: center; gap: 7px; border-radius: 9px; border: 1px solid transparent; color: var(--text-2); font-size: 14px; font-weight: 700; white-space: nowrap; }
-  .tab .i { width: 15px; height: 15px; stroke-width: 1.9; }
-  .tab[aria-selected="true"] { background: #202F48; border-color: #33486C; color: var(--text); }
-  .status-pill { height: 29px; display: inline-flex; align-items: center; gap: 8px; padding: 0 7px 0 10.5px; border: 1px solid var(--line); border-radius: 8px; color: var(--text-2); font-size: 12px; font-weight: 700; }
-  .status-pill .dot { color: var(--blue); }
-
-  /* page head */
-  main { padding: 0 36.5px; }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; padding-top: 30px; }
-  h1 { margin: 0; font-size: 32px; line-height: 39px; font-weight: 700; }
-  .crumb { margin-top: 7.4px; font-size: 14.4px; line-height: 17px; color: var(--muted); }
-  .crumb i { font-style: normal; margin: 0 5px; }
-  .meta-pill { margin-top: 14.3px; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 15px; background: #111620; border: 1px solid var(--line); border-radius: 9px; font-size: 13.12px; color: var(--muted); }
-  .meta-pill .i { width: 15px; height: 15px; color: var(--blue); stroke-width: 1.9; }
-  .meta-pill b { font: 700 12.64px var(--mono); color: var(--text); margin-left: -4px; }
-
-  /* layout */
-  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 347px; gap: 19px; margin-top: 25.8px; align-items: start; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  .panel-head { height: 63px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px 0 14.5px; }
-  .panel-title { display: flex; align-items: center; gap: 8px; font-size: 15.68px; line-height: 19px; font-weight: 700; }
-  .panel-title > .i { color: var(--blue); }
-  .live-badge { margin-left: 6.6px; height: 22px; display: inline-flex; align-items: center; gap: 6px; padding: 0 7px 0 7.5px; border-radius: 6px; background: #16332F; border: 1px solid #285047; color: var(--green); font-size: 11.2px; font-weight: 700; }
-  .toggles { display: flex; gap: 3px; }
-  .toggle { height: 43px; display: flex; align-items: center; gap: 5.5px; padding: 0 8px; border-radius: 9px; border: 1px solid transparent; color: var(--text-2); font-size: 12.48px; font-weight: 700; }
-  .toggle .i { width: 14px; height: 14px; stroke-width: 2; }
-  .toggle[aria-pressed="true"] { background: var(--btn); border-color: var(--btn-line); color: var(--blue-text); }
-
-  /* live feed */
-  .feed { position: relative; aspect-ratio: 999 / 485; background: #0B0F16; overflow: hidden; }
-  .feed > svg, .crop > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .photo { filter: grayscale(.85) contrast(1.32) brightness(.64); }
-  .feed::after, .crop::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(125% 95% at 50% 42%, transparent 52%, rgba(4, 8, 14, .5)); }
-  .hud, .hud-text, .det-label, .crop .empty { z-index: 2; }
-  .mask path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-  .halo path { stroke: var(--halo, rgba(255, 202, 118, .58)); stroke-width: 5.4px; }
-  .core path { stroke: var(--core, #F2A93B); stroke-width: 1.8px; }
-  .core path.area { fill: var(--fill, rgba(255, 202, 118, .14)); }
-  .frame { fill: none; stroke: var(--frame, var(--amber)); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-  .feed.no-boxes .frame, .feed.no-boxes .det-label, .feed.no-mask .mask, .crop.no-overlay .mask, .crop.no-overlay .frame,
-  .viewer-img.no-boxes .frame, .viewer-img.no-mask .mask, .viewer-img.no-overlay .mask, .viewer-img.no-overlay .frame { display: none; }
-  .feed, .crop.has-photo { cursor: zoom-in; }
-  .crop .expand { position: absolute; right: 8px; top: 8px; z-index: 2; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; background: rgba(17, 24, 35, .85); border: 1px solid rgba(255, 255, 255, .16); color: #F1F5FE; opacity: .75; }
-  .crop.has-photo:hover .expand, .crop.has-photo:focus-visible .expand { opacity: 1; }
-  .crop .expand .i { width: 14px; height: 14px; }
-  .hud { position: absolute; height: 31.4px; display: flex; align-items: center; padding: 0 9.5px; border-radius: 8px; background: rgba(17, 24, 35, .93); border: 1px solid rgba(255, 255, 255, .16); font: 700 12px/14px var(--mono); color: #F1F5FE; white-space: nowrap; }
-  .hud b { color: #fff; } .hud small { font-size: 12px; color: #C4D0E0; }
-  .hud .sep { width: 1px; height: 14.4px; margin: 0 9.5px; background: rgba(255, 255, 255, .21); }
-  .hud .dot { color: var(--pink); margin-right: 9px; }
-  .hud-text { position: absolute; right: 14px; bottom: 20px; font: 700 12px/14px var(--mono); color: #F1F5FE; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
-  .det-label { position: absolute; padding: 3.5px 6.5px; background: var(--amber); color: #271A0C; font: 700 12px/14px var(--mono); white-space: nowrap; pointer-events: none; }
-  .controls { height: 57px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px 0 14px; border-bottom: 1px solid #232C3B; color: var(--muted); font-size: 12.32px; }
-  .controls .left { display: flex; align-items: center; gap: 22.5px; }
-  .icon-btn { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--text-2); }
-  .icon-btn:hover { background: #1F2838; }
-  .icon-btn .i { width: 16px; height: 16px; stroke-width: 1.6; }
-  .telemetry { height: 68px; display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; }
-  .metric { display: flex; align-items: center; gap: 10.5px; padding-left: 18px; }
-  .metric .i { width: 15px; height: 15px; color: var(--blue); stroke-width: 1.9; }
-  .metric span { display: block; font-size: 12.48px; line-height: 15px; color: var(--muted); }
-  .metric b { display: block; margin-top: 1.3px; font-size: 15.2px; line-height: 18px; }
-  .metric small { margin-left: 2.5px; font-size: 12px; font-weight: 700; color: var(--text-2); }
-
-  /* side panels */
-  .side .panel-head { height: auto; padding: 16.8px 16.5px 0 15px; }
-  .card { margin: 20.6px 16px 0; padding: 13.5px 13.5px 14.5px; background: var(--card); border: 1px solid var(--card-line); border-radius: 10px; }
-  .row { display: flex; justify-content: space-between; align-items: center; }
-  .id { font: 700 12.64px/15px var(--mono); color: var(--id); }
-  .state { display: inline-flex; align-items: center; gap: 6px; font-size: 12.32px; font-weight: 700; color: var(--amber); }
-  .big { margin: 9px 0 0; font-size: 21.12px; line-height: 26px; font-weight: 700; }
-  .conf { margin-top: 12.7px; font-size: 13.6px; color: var(--muted); }
-  .conf b { font: 700 13.28px var(--mono); color: #BDD6FF; }
-  .meter { height: 5px; margin-top: 8px; border-radius: 3px; background: #2B3B54; overflow: hidden; }
-  .meter i { display: block; height: 100%; background: #93BCFF; border-radius: 3px; }
-  .wide-btn { width: calc(100% - 32px); margin: 16px 16px 0; height: 43px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 11.5px; border-radius: 9px; font-size: 13.12px; font-weight: 700; }
-  .wide-btn .i { width: 16px; height: 16px; }
-  .primary { background: #203352; border: 1px solid #3D577E; color: #C0D8FF; }
-  .history { margin-top: 16px; padding-bottom: 11.5px; border-top: 1px solid var(--line); }
-  .history .panel-head { padding-top: 15.7px; }
-  .count { min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; font: 400 12px var(--mono); color: var(--text-2); }
-  table { width: 100%; margin-top: 4.7px; border-collapse: collapse; }
-  th { height: 37.4px; padding: 0; text-align: left; font-size: 13.6px; font-weight: 700; color: var(--muted); }
-  th:first-child, td:first-child { width: 80px; padding-left: 16.5px; }
-  th:nth-child(2) { padding-left: 16px; } td:nth-child(2) { width: 155px; padding-left: 5px; }
-  th:last-child, td:last-child { text-align: right; padding-right: 16px; }
-  td { height: 45px; padding: 0; border-bottom: 1px solid var(--row-line); font-size: 13.6px; color: var(--text-2); }
-  tbody tr:last-child td { border-bottom: 0; }
-  tbody tr { cursor: pointer; }
-  tbody tr:hover td { background: #172235; }
-  tr.current td, tr.current:hover td { background: #1B2940; }
-  td a { font: 700 12.8px var(--mono); color: #A9C8FA; text-decoration: none; }
-  td a:hover { text-decoration: underline; }
-  .type { display: flex; align-items: center; gap: 6px; } .type .dot { width: 5px; height: 5px; }
-  td.num { font: 400 12.8px var(--mono); color: var(--text); }
-
-  /* building analysis */
-  .scene { position: relative; aspect-ratio: 1000 / 556; background: radial-gradient(ellipse 70% 75% at 50% 52%, #0F2036 0%, #0A1524 55%, #080F1B 100%); }
-  .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
-  .scene canvas:active { cursor: grabbing; }
-  .tag { position: absolute; display: flex; align-items: center; pointer-events: none; }
-  .tag.north { left: 16px; top: 15px; gap: 7px; font: 700 12px/14px var(--mono); color: #B1C7EA; }
-  .tag.north .dot { color: var(--blue); }
-  .tag.elev { left: 16px; bottom: 27px; gap: 7px; font-size: 11.52px; color: #AABFDF; }
-  .tag.elev svg { width: 11px; height: 11px; stroke: var(--blue); fill: none; }
-  .zoom { position: absolute; right: 13.5px; top: 13.5px; width: 49px; display: flex; flex-direction: column; padding: 0 2.5px; background: #121E30; border: 1px solid #344761; border-radius: 10px; }
-  .zoom button { height: 45px; display: grid; place-items: center; color: var(--text-2); }
-  .zoom button + button { border-top: 1px solid var(--line); }
-  .zoom .i { width: 15px; height: 15px; stroke-width: 1.9; }
-  .pins-btn { position: absolute; right: 13.5px; bottom: 13.5px; height: 43px; display: flex; align-items: center; gap: 6.5px; padding: 0 8px 0 15px; background: #121E30; border: 1px solid #344761; border-radius: 9px; color: var(--blue-text); font-size: 13.12px; font-weight: 700; }
-  .pins-btn .i { width: 15px; height: 15px; stroke-width: 1.9; }
-  .pins-btn[aria-pressed="false"] { color: var(--muted); }
-  .hint { height: 50.5px; display: flex; align-items: center; justify-content: space-between; padding: 0 9px 0 15px; border-top: 1px solid #222B3A; font-size: 12.8px; color: var(--muted); }
-  .hint span:last-child { color: var(--text-2); }
-  .review .panel-head { padding-top: 12.3px; padding-bottom: 13.1px; border-bottom: 1px solid var(--line); }
-  .close { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; color: var(--text-2); }
-  .close:hover { background: #1F2838; }
-  .review-body { padding: 18.4px 16px 0; }
-  .badge { height: 22px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 6px; background: #2C2417; border: 1px solid #5C4524; color: var(--amber); font-size: 11.52px; font-weight: 700; }
-  .badge.rejected { background: #2E1C24; border-color: #654052; color: var(--pink); }
-  .crop { position: relative; margin-top: 15px; aspect-ratio: 314 / 235.5; border-radius: 8px; overflow: hidden; background: #0B0F16; border: 1px solid #222B3A; }
-  .crop .hud { left: 9px; bottom: 9px; height: auto; padding: 4px 7px; border-radius: 6px; font-size: 11px; }
-  .crop .empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; justify-items: center; padding: 20px; text-align: center; font-size: 12.48px; color: var(--muted); }
-  .crop .empty .i { width: 22px; height: 22px; color: #5E6E86; }
-  .review .wide-btn { width: 100%; margin: 9.3px 0 0; justify-content: flex-start; gap: 9px; padding: 0 12px; }
-  .soft { background: #1D2A3F; border: 1px solid var(--line); color: var(--blue-text); }
-  .soft .i { color: var(--blue); }
-  .soft[aria-pressed="false"] { background: transparent; color: var(--muted); }
-  .wide-btn:disabled { opacity: .45; cursor: default; }
-  .kv { margin-top: 8.5px; }
-  .kv .row { height: 34px; font-size: 13.6px; color: var(--muted); }
-  .kv .row + .row { border-top: 1px solid var(--row-line); }
-  .kv b { color: var(--text); font-weight: 700; }
-  .kv b.mono { font-size: 13.28px; }
-  .review .danger { margin-top: 11px; background: #32232E; border: 1px solid #654052; color: var(--pink); }
-  .note { margin: 12.6px 0 0; font-size: 12.48px; color: var(--muted); }
-  .chips { display: flex; gap: 5px; margin: 11.5px -16px 0; padding: 7px 16px 19.5px; border-top: 1px solid var(--line); }
-  .chips button { height: 34px; padding: 0 9px; border-radius: 8px; border: 1px solid transparent; font: 700 11.52px var(--mono); color: var(--muted); }
-  .chips button[aria-pressed="true"] { background: var(--btn); border-color: var(--btn-line); color: var(--blue-text); }
-
-  .viewer { width: min(1100px, 92vw); padding: 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  .viewer::backdrop { background: rgba(4, 8, 14, .75); }
-  .viewer-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; font-size: 15.68px; font-weight: 700; }
-  .viewer-head .id { margin-right: 10px; }
-  .viewer-img { position: relative; background: #0B0F16; }
-  .viewer-img svg { display: block; width: 100%; height: auto; max-height: 76vh; }
-  .viewer-img .photo { filter: none; }   /* full view keeps the real colours (rust, rebar) */
-  .viewer-credit { margin: 0; padding: 10px 16px 12px; font-size: 12px; color: var(--muted); }
-
-  footer { display: flex; justify-content: space-between; align-items: center; padding: 24.5px 36.5px 0; line-height: 15px; font-size: 12px; color: var(--muted); }
-  footer > span { display: flex; align-items: center; gap: 8px; }
-  footer .dot { color: var(--blue); }
-  footer i { font-style: normal; margin: 0 4px; }
-
-  @media (max-width: 1100px) {
-    .grid { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 760px) {
-    .top { height: auto; flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
-    .tabs { position: static; transform: none; order: 3; width: 100%; }
-    .tab { flex: 1; justify-content: center; padding: 0 8px; }
-    main { padding: 0 16px; }
-    .head { flex-direction: column; gap: 0; padding-top: 20px; }
-    h1 { font-size: 26px; line-height: 32px; }
-    .panel-head { height: auto; min-height: 63px; flex-wrap: wrap; gap: 8px; padding-top: 10px; padding-bottom: 10px; }
-    .telemetry { height: auto; grid-template-columns: repeat(2, 1fr); row-gap: 14px; padding: 14px 0; }
-    .feed { aspect-ratio: 4 / 3; }
-    .hud { height: 26px; padding: 0 7px; font-size: 10.5px; } .hud small { font-size: 10.5px; } .hud .sep { margin: 0 6px; }
-    .hud-text { right: 10px; bottom: 14px; font-size: 10.5px; }
-    .controls { padding: 0 12px 0 8px; }
-    .hint { height: auto; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 15px; }
-    .chips { flex-wrap: wrap; }
-    footer { padding: 24px 16px; flex-direction: column; align-items: flex-start; gap: 6px; }
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#10141d">
+  <title>AeroInspect — Drone inspection</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="review-store.js" defer></script>
+  <script src="scan-view.js" defer></script>
+  <script src="app.js" defer></script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <!-- Lucide icons (ISC licence) -->
-  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
-  <symbol id="i-video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
-  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
-  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
-  <symbol id="i-scan-line" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></symbol>
-  <symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
-  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.8a1 1 0 0 1 1.5-.86l11.5 7.2a1 1 0 0 1 0 1.7l-11.5 7.2A1 1 0 0 1 6 19.2Z"/></symbol>
-  <symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
-  <symbol id="i-alt" viewBox="0 0 24 24"><path d="M5 3h14"/><path d="m18 13-6-6-6 6"/><path d="M12 7v14"/></symbol>
-  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
-  <symbol id="i-compass" viewBox="0 0 24 24"><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/><circle cx="12" cy="12" r="10"/></symbol>
-  <symbol id="i-battery" viewBox="0 0 24 24"><path d="M10 14v-4"/><path d="M22 14v-4"/><path d="M6 14v-4"/><rect x="2" y="6" width="16" height="12" rx="2"/></symbol>
-  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
-  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
-  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
-  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
-  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
-  <symbol id="i-image-off" viewBox="0 0 24 24"><line x1="2" x2="22" y1="2" y2="22"/><path d="M10.41 10.41a2 2 0 1 1-2.83-2.83"/><line x1="13.5" x2="6" y1="13.5" y2="21"/><line x1="18" x2="21" y1="12" y2="15"/><path d="M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59"/><path d="M21 15V5a2 2 0 0 0-2-2H9"/></symbol>
-</svg>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-brand" viewBox="0 0 24 24"><path d="M12 3 21 8v8l-9 5-9-5V8l9-5Z M3 8l9 5 9-5 M12 13v8 M7.5 5.5l9 5v3"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z M3 8l9 5 9-5 M12 13v8"/></symbol>
+    <symbol id="i-plane" viewBox="0 0 24 24"><path d="m12 3 7 17-7-4-7 4 7-17Z M12 16V9"/></symbol>
+    <symbol id="i-focus" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4m0 8v4h-4M4 16v4h4"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm9 9-9 5-9-5m18 4-9 5-9-5"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/></symbol>
+    <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4m5 11h-5v5M4 15h5v5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 4v5h5M3.7 9A9 9 0 1 1 3 15m9-8v5l3 2"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M2 12h5l3-7 4 14 3-7h5"/></symbol>
+    <symbol id="i-altitude" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 20h16"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0H4Zm8-4 4-5"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-3 5-5 3 3-5 5-3Z"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10v4M6.5 10v4m4-4v4m4-4v4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v5h5M3.7 9A9 9 0 1 1 3 15"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
+  </svg>
 
-<header class="top">
-  <div class="brand"><span class="brand-tile"><svg class="i"><use href="#i-box"/></svg></span><div>Aero<span>Inspect</span></div></div>
-  <nav class="tabs" role="tablist" aria-label="Views">
-    <button class="tab" role="tab" aria-selected="true" data-view="live"><svg class="i"><use href="#i-video"/></svg>Live inspection</button>
-    <button class="tab" role="tab" aria-selected="false" data-view="building"><svg class="i"><use href="#i-box"/></svg>Building analysis</button>
-  </nav>
-  <span class="status-pill"><span class="dot"></span>Simulation</span>
-</header>
-
-<main>
-  <!-- Live inspection -->
-  <section id="live">
-    <div class="head">
-      <div><h1>Live inspection</h1><div class="crumb">North Block<i>/</i>East elevation</div></div>
-      <div class="meta-pill"><svg class="i"><use href="#i-pin"/></svg>Flight <b>FLT-014</b></div>
+  <a class="skip-link" href="#main">Skip to inspection</a>
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="#live" aria-label="AeroInspect home"><span class="brand-mark"><svg class="icon"><use href="#i-brand"/></svg></span><span>Aero<span class="brand-end">Inspect</span></span></a>
+      <nav class="primary-nav" aria-label="Inspection views">
+        <a href="#live" data-screen="live" aria-current="page"><svg class="icon"><use href="#i-video"/></svg>Live inspection</a>
+        <a href="#analysis" data-screen="analysis"><svg class="icon"><use href="#i-cube"/></svg>Building analysis</a>
+      </nav>
+      <span class="demo-badge"><span class="status-dot"></span>Simulation</span>
     </div>
-    <div class="grid">
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-title"><svg class="i"><use href="#i-video"/></svg>Drone camera<span class="live-badge"><span class="dot"></span>Live</span></div>
-          <div class="toggles">
-            <button class="toggle" aria-pressed="true" data-feed="boxes"><svg class="i"><use href="#i-scan"/></svg>Boxes</button>
-            <button class="toggle" aria-pressed="true" data-feed="mask"><svg class="i"><use href="#i-layers"/></svg>Mask</button>
-          </div>
-        </div>
-        <div class="feed" id="feed" role="img" aria-label="Drone camera frame: tensile crack detected, 97.8% confidence">
-          <span class="hud" style="left:14px;top:14px"><b>30</b>&nbsp;<small>FPS</small><span class="sep"></span><b>42</b>&nbsp;<small>ms</small></span>
-          <span class="hud" style="right:14px;top:14px">CAM 01 · 1080P</span>
-          <span class="hud" style="left:14px;bottom:14px"><span class="dot"></span><span id="clock">00:02:14</span></span>
-          <span class="hud-text">EAST ELEVATION</span>
-          <span class="det-label" id="det-label">Tensile crack · 97.8%</span>
-        </div>
-        <div class="controls">
-          <div class="left"><button class="icon-btn" id="pause" aria-label="Pause feed"><svg class="i"><use href="#i-pause"/></svg></button><span>Forward camera</span></div>
-          <button class="icon-btn" id="fullscreen" aria-label="Full screen"><svg class="i"><use href="#i-max"/></svg></button>
-        </div>
-        <div class="telemetry">
-          <div class="metric"><svg class="i"><use href="#i-alt"/></svg><div><span>Altitude</span><b>21.4<small>m</small></b></div></div>
-          <div class="metric"><svg class="i"><use href="#i-gauge"/></svg><div><span>Ground speed</span><b>0.8<small>m/s</small></b></div></div>
-          <div class="metric"><svg class="i"><use href="#i-compass"/></svg><div><span>Heading</span><b>124°</b></div></div>
-          <div class="metric"><svg class="i"><use href="#i-battery"/></svg><div><span>Battery</span><b>76%</b></div></div>
-        </div>
+  </header>
+
+  <main id="main" class="workspace">
+    <section id="live-screen" aria-labelledby="live-title">
+      <div class="screen-heading">
+        <div><h1 id="live-title" tabindex="-1">Live inspection</h1><p>North Block <span class="copy-separator">/</span> East elevation</p></div>
+        <div class="flight-id"><svg class="icon"><use href="#i-plane"/></svg><span>Flight <strong>FLT-014</strong></span></div>
       </div>
 
-      <div class="panel side">
-        <div class="panel-head"><div class="panel-title"><svg class="i"><use href="#i-focus"/></svg>Live prediction</div></div>
-        <div class="card">
-          <div class="row"><span class="id">DF-004</span><span class="state"><span class="dot"></span>Detected</span></div>
-          <p class="big">Tensile crack</p>
-          <div class="row conf"><span>Model confidence</span><b>97.8%</b></div>
-          <div class="meter"><i style="width:97.8%"></i></div>
-        </div>
-        <button class="wide-btn primary" data-open="DF-004">Review on 3D scan<svg class="i"><use href="#i-arrow"/></svg></button>
-        <div class="history">
-          <div class="panel-head"><div class="panel-title"><svg class="i"><use href="#i-history"/></svg>Detection history</div><span class="count">4</span></div>
-          <table>
-            <thead><tr><th>ID</th><th>Type</th><th>Confidence</th></tr></thead>
-            <tbody id="history"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Building analysis -->
-  <section id="building" hidden>
-    <div class="head">
-      <div><h1>Building analysis</h1><div class="crumb">North Block<i>/</i>Structural scan</div></div>
-      <div class="meta-pill"><svg class="i"><use href="#i-scan-line"/></svg>Scan <b>SCN-014</b></div>
-    </div>
-    <div class="grid">
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-title"><svg class="i"><use href="#i-box"/></svg>3D building scan</div>
-          <div class="toggles" role="group" aria-label="Render mode">
-            <button class="toggle" aria-pressed="true" data-mode="points">Point cloud</button>
-            <button class="toggle" aria-pressed="false" data-mode="mesh">Mesh</button>
+      <div class="work-grid live-grid">
+        <section class="panel camera-panel" id="camera-panel" aria-labelledby="camera-title">
+          <div class="panel-heading camera-heading">
+            <div class="panel-title"><svg class="icon"><use href="#i-video"/></svg><h2 id="camera-title">Drone camera</h2><span class="feed-status" id="feed-status"><span class="status-dot"></span><span id="feed-status-text">Live</span></span></div>
+            <div class="button-group camera-toggles" aria-label="Camera overlays">
+              <button type="button" id="toggle-boxes" aria-pressed="true" title="Toggle bounding boxes"><svg class="icon"><use href="#i-box"/></svg><span>Boxes</span></button>
+              <button type="button" id="toggle-masks" aria-pressed="true" title="Toggle segmentation mask"><svg class="icon"><use href="#i-layers"/></svg><span>Mask</span></button>
+            </div>
           </div>
-        </div>
-        <div class="scene">
-          <canvas id="scan" tabindex="0" aria-label="3D point cloud of North Block with defect pins. Drag or use arrow keys to rotate, plus and minus to zoom."></canvas>
-          <span class="tag north"><span class="dot"></span>NORTH BLOCK</span>
-          <div class="zoom">
-            <button data-zoom="in" aria-label="Zoom in"><svg class="i"><use href="#i-plus"/></svg></button>
-            <button data-zoom="out" aria-label="Zoom out"><svg class="i"><use href="#i-minus"/></svg></button>
-            <button data-zoom="reset" aria-label="Reset view"><svg class="i"><use href="#i-reset"/></svg></button>
+
+          <div class="camera-stage">
+            <div class="camera-scene" id="camera-scene" data-boxes="true" data-masks="true">
+              <img class="camera-image" src="assets/drone-feed.webp" width="1672" height="941" alt="Simulated drone view of a weathered concrete structure with a crack on a front column">
+              <div class="image-shade"></div>
+              <svg class="live-mask" viewBox="0 0 1672 941" preserveAspectRatio="none" aria-hidden="true"><g id="live-mask-shape"></g></svg>
+              <div class="camera-box" id="camera-box"><div class="box-corners"></div><span class="camera-box-label" id="camera-box-label"></span></div>
+            </div>
+            <div class="camera-stats" aria-label="Frame rate and latency"><span><strong>30</strong> FPS</span><span title="Inference latency"><strong>42</strong> ms</span></div>
+            <div class="camera-channel">CAM 01 <span></span> 1080P</div>
+            <div class="camera-time"><span class="status-dot"></span><span id="feed-timer">00:02:14</span></div>
+            <span class="camera-source">EAST ELEVATION</span>
           </div>
-          <span class="tag elev"><svg viewBox="0 0 11 11"><path d="M.5 0v10.5H11"/></svg>East elevation</span>
-          <button class="pins-btn" id="pins" aria-pressed="true"><svg class="i"><use href="#i-pin"/></svg>Defect pins</button>
-        </div>
-        <div class="hint"><span>Drag or use arrow keys to rotate. Scroll or use + and − to zoom.</span><span>4 detections</span></div>
+
+          <div class="camera-controls">
+            <button type="button" class="icon-button" id="toggle-play" aria-label="Pause simulation" title="Pause simulation"><svg class="icon"><use href="#i-pause"/></svg></button>
+            <span class="camera-control-divider"></span>
+            <span class="camera-control-label">Forward camera</span>
+            <button type="button" class="icon-button fullscreen" id="camera-fullscreen" aria-label="Expand camera" title="Expand camera"><svg class="icon"><use href="#i-maximize"/></svg></button>
+          </div>
+          <dl class="telemetry" aria-label="Simulated flight telemetry">
+            <div><svg class="icon"><use href="#i-altitude"/></svg><div><dt>Altitude</dt><dd>21.4 <span>m</span></dd></div></div>
+            <div><svg class="icon"><use href="#i-gauge"/></svg><div><dt>Ground speed</dt><dd>0.8 <span>m/s</span></dd></div></div>
+            <div><svg class="icon"><use href="#i-compass"/></svg><div><dt>Heading</dt><dd>124<span>°</span></dd></div></div>
+            <div><svg class="icon"><use href="#i-battery"/></svg><div><dt>Battery</dt><dd>76<span>%</span></dd></div></div>
+          </dl>
+        </section>
+
+        <aside class="panel detection-panel" aria-label="Live detection">
+          <section class="prediction" aria-labelledby="prediction-title">
+            <div class="panel-title"><svg class="icon"><use href="#i-focus"/></svg><h2 id="prediction-title">Live prediction</h2></div>
+            <div class="prediction-detail">
+              <div class="prediction-meta"><span class="record-id" id="prediction-id">DF-004</span><span class="detection-signal"><span class="status-dot"></span>Detected</span></div>
+              <h3 id="prediction-type">Tensile crack</h3>
+              <div class="confidence-caption"><span>Model confidence</span><strong id="prediction-confidence">97.8%</strong></div>
+              <div class="confidence-track" id="prediction-meter" role="meter" aria-label="Model confidence" aria-valuemin="0" aria-valuemax="100" aria-valuenow="97.8"><span></span></div>
+            </div>
+            <a class="action primary-action" id="open-current-review" href="#analysis/DF-004">Review on 3D scan <svg class="icon"><use href="#i-arrow"/></svg></a>
+          </section>
+          <section class="history" aria-labelledby="history-title">
+            <div class="panel-title history-heading"><svg class="icon"><use href="#i-history"/></svg><h2 id="history-title">Detection history</h2><span class="record-count" id="record-count">4</span></div>
+            <table class="history-table">
+              <thead><tr><th scope="col">ID</th><th scope="col">Type</th><th scope="col">Confidence</th></tr></thead>
+              <tbody id="history-rows"></tbody>
+            </table>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section id="analysis-screen" aria-labelledby="analysis-title" hidden>
+      <div class="screen-heading">
+        <div><h1 id="analysis-title" tabindex="-1">Building analysis</h1><p>North Block <span class="copy-separator">/</span> Structural scan</p></div>
+        <div class="flight-id"><svg class="icon"><use href="#i-cube"/></svg><span>Scan <strong>SCN-014</strong></span></div>
       </div>
 
-      <div class="panel side review">
-        <div class="panel-head"><div class="panel-title"><svg class="i"><use href="#i-focus"/></svg>Defect review</div><button class="close" id="close-review" aria-label="Close review"><svg class="i"><use href="#i-x"/></svg></button></div>
-        <div class="review-body" id="review-body">
-          <div class="row"><span class="id" id="rev-id"></span><span class="badge" id="rev-status"></span></div>
-          <p class="big" id="rev-type"></p>
-          <div class="crop" id="crop" role="button" tabindex="0" aria-label="Open the full photo"></div>
-          <button class="wide-btn soft" id="overlay" aria-pressed="true"><svg class="i"><use href="#i-layers"/></svg>Detection overlay</button>
-          <div class="kv">
-            <div class="row"><span>Model confidence</span><b class="mono" id="rev-conf"></b></div>
-            <div class="row"><span>Location</span><b id="rev-loc"></b></div>
+      <div class="work-grid analysis-grid">
+        <section class="panel scan-panel" aria-labelledby="scan-title">
+          <div class="panel-heading">
+            <div class="panel-title"><svg class="icon"><use href="#i-cube"/></svg><h2 id="scan-title">3D building scan</h2></div>
+            <div class="button-group scan-layers" aria-label="Scan display mode">
+              <button type="button" data-layer="points" aria-pressed="true">Point cloud</button>
+              <button type="button" data-layer="mesh" aria-pressed="false">Mesh</button>
+            </div>
           </div>
-          <button class="wide-btn danger" id="reject"><svg class="i"><use href="#i-x"/></svg><span>Reject detection</span></button>
-          <p class="note" id="rev-note">Flags the detection for model review.</p>
-          <div class="chips" id="chips" role="group" aria-label="Detections"></div>
-        </div>
-        <div class="review-body" id="review-empty" hidden><p class="note">Select a defect pin or a detection ID to review it.</p><div class="chips" id="chips-empty" role="group" aria-label="Detections"></div></div>
+          <div class="scan-stage">
+            <canvas id="scan-canvas" tabindex="0" aria-label="Interactive model of North Block" aria-describedby="scan-instructions">Interactive building scan</canvas>
+            <div id="scan-pins" class="scan-pins" aria-label="Defect locations"></div>
+            <div class="scan-corner"><span class="status-dot"></span> NORTH BLOCK</div>
+            <div class="scan-tools" aria-label="Scan controls">
+              <button type="button" class="icon-button" data-scan-action="zoom-in" aria-label="Zoom in" title="Zoom in"><svg class="icon"><use href="#i-plus"/></svg></button>
+              <button type="button" class="icon-button" data-scan-action="zoom-out" aria-label="Zoom out" title="Zoom out"><svg class="icon"><use href="#i-minus"/></svg></button>
+              <button type="button" class="icon-button" data-scan-action="reset" aria-label="Reset view" title="Reset view"><svg class="icon"><use href="#i-reset"/></svg></button>
+            </div>
+            <div class="scan-stage-footer"><span class="scan-axes"><b></b> East elevation</span><button type="button" class="action scan-pin-toggle" id="toggle-pins" aria-pressed="true"><svg class="icon"><use href="#i-pin"/></svg>Defect pins</button></div>
+          </div>
+          <div class="scan-footer"><span id="scan-instructions">Drag or use arrow keys to rotate. Scroll or use + and − to zoom.</span><span id="scan-count">4 detections</span></div>
+        </section>
+
+        <aside class="panel review-panel" aria-labelledby="review-title">
+          <div class="panel-heading review-heading"><div class="panel-title"><svg class="icon"><use href="#i-focus"/></svg><h2 id="review-title" tabindex="-1">Defect review</h2></div><button type="button" class="icon-button" id="close-review" aria-label="Close defect details" title="Close defect details"><svg class="icon"><use href="#i-close"/></svg></button></div>
+          <div id="review-empty" class="review-empty" hidden><svg class="icon"><use href="#i-pin"/></svg><h3>Select a defect</h3><p>Choose a pin or detection ID to inspect its capture.</p></div>
+          <div id="review-content" class="review-content" hidden>
+            <div class="review-record"><span class="record-id" id="review-id"></span><span class="review-status" id="review-status"></span></div>
+            <h3 id="review-type"></h3>
+            <div class="capture">
+              <svg id="review-capture" viewBox="0 0 1672 941" role="img" aria-label="Defect capture" preserveAspectRatio="xMidYMid slice">
+                <image href="assets/drone-feed.webp" width="1672" height="941"></image>
+                <g id="review-overlays" class="review-overlays"><g id="review-mask-shape"></g><rect id="review-box" vector-effect="non-scaling-stroke"></rect></g>
+              </svg>
+              <span class="capture-label">CAM 01</span>
+            </div>
+            <button type="button" class="action capture-toggle" id="toggle-review-mask" aria-pressed="true"><svg class="icon"><use href="#i-layers"/></svg>Detection overlay</button>
+            <dl class="review-facts"><div><dt>Model confidence</dt><dd id="review-confidence"></dd></div><div><dt>Location</dt><dd id="review-location"></dd></div></dl>
+            <button type="button" class="action reject-action" id="reject-defect"><svg class="icon"><use href="#i-close"/></svg><span>Reject detection</span></button>
+            <p class="review-note" id="review-note">Flags the detection for model review.</p>
+          </div>
+          <div class="review-index" id="review-index" aria-label="Detection IDs"></div>
+        </aside>
       </div>
-    </div>
-  </section>
-</main>
+    </section>
 
-<dialog class="viewer" id="viewer" aria-labelledby="viewer-title">
-  <div class="viewer-head"><span id="viewer-title"></span><button class="close" id="viewer-close" aria-label="Close photo"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div class="viewer-img" id="viewer-img"></div>
-  <p class="viewer-credit" id="viewer-credit"></p>
-</dialog>
-
-<footer><span><span class="dot"></span>Demo data</span><span>North Block inspection<i>/</i><span class="mono">FLT-014</span></span></footer>
-
-<script src="assets/overlays.js"></script>
-<script>
-// Demo data from the Figma frames. Photos are real cracks with the crack traced (assets/overlays.js):
-// DF-004 facade photo supplied by the user (licence not recorded); DF-003 Jim Heaphy, CC BY-SA 3.0 and DF-002 Jebulon, CC0
-// (both Wikimedia Commons, credited in the photo viewer); DF-001 CUBIT-InSeg CR1_1267.
-// Only DF-004's location appears in the design; the other locations are placeholders.
-const defects = [
-  { id: 'DF-004', type: 'Tensile crack',     conf: 97.8, color: '#FFCA76', loc: 'East · Column C3', pin: [0.2, 3.25, 'front'] },
-  { id: 'DF-003', type: 'Concrete spalling', conf: 94.2, color: '#FF9CAE', loc: 'East · Slab L2',   pin: [2.45, 2.05, 'front'] },
-  { id: 'DF-002', type: 'Corrosion',         conf: 91.6, color: '#FFCA76', loc: 'East · Column F5', pin: [4.0, 4.0, 'front'] },
-  { id: 'DF-001', type: 'Surface crack',     conf: 86.3, color: '#FFCA76', loc: 'North · Wall A2',  pin: [1.25, 2.95, 'side'] },
-];
-const captures = window.CRACK_CAPTURES || {};
-const $ = id => document.getElementById(id);
-const byId = id => defects.find(d => d.id === id);
-const rejected = new Set();
-let reviewing = byId('DF-004');
-
-// Overlay colours follow the defect's dot colour (pink = spalling); amber is the default.
-const TONE = { '#FF9CAE': '--halo:rgba(255,156,174,.55);--core:#F0708A;--frame:#FF9CAE;--fill:rgba(255,156,174,.16)' };
-// One photo + traced defect overlay, cropped to `view` ([x, y, w, h] in photo pixels). Closed paths are areas.
-function captureSVG(c, view, clipId, d, fit = 'slice') {
-  const [x, y, w, h] = c.box;
-  const paths = c.paths.map(p => `<path d="${p}"${p.endsWith('Z') ? ' class="area"' : ''}/>`).join('');
-  return `<svg viewBox="${view.join(' ')}" preserveAspectRatio="xMidYMid ${fit}" style="${TONE[d.color] || ''}" aria-hidden="true">
-    <defs><clipPath id="${clipId}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath></defs>
-    <image class="photo" href="${c.src}" width="${c.size[0]}" height="${c.size[1]}"/>
-    <g class="mask" clip-path="url(#${clipId})"><g class="halo">${paths}</g><g class="core">${paths}</g></g>
-    <rect class="frame" x="${x}" y="${y}" width="${w}" height="${h}"/></svg>`;
-}
-
-// ---- Live inspection ----
-const feed = $('feed');
-if (captures['DF-004']) feed.insertAdjacentHTML('afterbegin', captureSVG(captures['DF-004'], captures['DF-004'].feed, 'clip-feed', byId('DF-004')));
-function placeLabel() {
-  const frame = feed.querySelector('.frame');
-  if (!frame || $('live').hidden) return;
-  const f = feed.getBoundingClientRect(), r = frame.getBoundingClientRect(), label = $('det-label');
-  label.style.left = `${Math.max(0, Math.min(r.left - f.left - 0.5, f.width - label.offsetWidth))}px`;
-  label.style.top = `${Math.max(0, r.top - f.top - label.offsetHeight + 0.5)}px`;
-}
-$('history').innerHTML = defects.map(d => `<tr class="${d.id === 'DF-004' ? 'current' : ''}" data-open="${d.id}">
-  <td><a href="#review-${d.id}" data-open="${d.id}" title="Review ${d.id} on the 3D scan">${d.id}</a></td>
-  <td><span class="type"><span class="dot" style="color:${d.color}"></span>${d.type}</span></td>
-  <td class="num">${d.conf}%</td></tr>`).join('');
-document.querySelectorAll('[data-feed]').forEach(b => b.onclick = () => {
-  const on = b.getAttribute('aria-pressed') !== 'true';
-  b.setAttribute('aria-pressed', on);
-  feed.classList.toggle(`no-${b.dataset.feed}`, !on);
-});
-let secs = 134, paused = false;
-setInterval(() => { if (!paused) $('clock').textContent = new Date(++secs * 1000).toISOString().slice(11, 19); }, 1000);
-$('pause').onclick = () => {
-  paused = !paused;
-  $('pause').innerHTML = `<svg class="i"><use href="#i-${paused ? 'play' : 'pause'}"/></svg>`;
-  $('pause').setAttribute('aria-label', paused ? 'Resume feed' : 'Pause feed');
-};
-$('fullscreen').onclick = () => document.fullscreenElement ? document.exitFullscreen() : feed.requestFullscreen?.();
-
-// ---- views ----
-function show(view) {
-  for (const v of ['live', 'building']) $(v).hidden = v !== view;
-  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.view === view));
-  if (view === 'building') resize(); else placeLabel();
-}
-document.querySelectorAll('.tab').forEach(t => t.onclick = () => show(t.dataset.view));
-document.addEventListener('click', e => {
-  const open = e.target.closest('[data-open]');
-  if (!open) return;
-  e.preventDefault();
-  review(byId(open.dataset.open));
-  show('building');
-});
-
-// ---- defect review ----
-function review(d) {
-  reviewing = d;
-  $('review-body').hidden = !d;
-  $('review-empty').hidden = !!d;
-  const chips = defects.map(x => `<button aria-pressed="${x === d}" data-pick="${x.id}">${x.id}</button>`).join('');
-  $('chips').innerHTML = $('chips-empty').innerHTML = chips;
-  draw();
-  if (!d) return;
-  const r = rejected.has(d.id), c = captures[d.id];
-  $('rev-id').textContent = d.id;
-  $('rev-type').textContent = d.type;
-  $('rev-conf').textContent = `${d.conf}%`;
-  $('rev-loc').textContent = d.loc;
-  $('rev-status').textContent = r ? 'Rejected' : 'Pending review';
-  $('rev-status').classList.toggle('rejected', r);
-  $('reject').lastElementChild.textContent = r ? 'Restore detection' : 'Reject detection';
-  $('rev-note').textContent = r ? 'Rejected and flagged for model review.' : 'Flags the detection for model review.';
-  $('crop').innerHTML = c
-    ? captureSVG(c, c.crop, 'clip-crop', d) + '<span class="hud">CAM 01</span><span class="expand"><svg class="i"><use href="#i-max"/></svg></span>'
-    : `<div class="empty"><svg class="i"><use href="#i-image-off"/></svg>No camera capture for ${d.id} in the demo data.</div>`;
-  $('crop').classList.toggle('has-photo', !!c);
-  $('crop').tabIndex = c ? 0 : -1;
-  $('crop').title = c ? `Open the full photo${c.credit ? ` · ${c.credit}` : ''}` : '';
-  $('overlay').disabled = !c;
-}
-document.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) review(byId(b.dataset.pick)); });
-$('close-review').onclick = () => review(null);
-$('reject').onclick = () => { rejected.has(reviewing.id) ? rejected.delete(reviewing.id) : rejected.add(reviewing.id); review(reviewing); };
-$('overlay').onclick = () => {
-  const on = $('overlay').getAttribute('aria-pressed') !== 'true';
-  $('overlay').setAttribute('aria-pressed', on);
-  $('crop').classList.toggle('no-overlay', !on);
-};
-
-// ---- full-size photo viewer (camera feed and review crop) ----
-function openViewer(d, from) {
-  const c = d && captures[d.id];
-  if (!c) return;
-  $('viewer-title').innerHTML = `<span class="id">${d.id}</span>${d.type}`;
-  $('viewer-img').innerHTML = captureSVG(c, [0, 0, ...c.size], 'clip-viewer', d, 'meet');
-  $('viewer-img').className = ['viewer-img', ...[...from.classList].filter(k => k.startsWith('no-'))].join(' ');
-  $('viewer-credit').textContent = c.credit || 'Drone camera capture (demo).';
-  $('viewer').showModal();
-}
-$('viewer-close').onclick = () => $('viewer').close();
-$('viewer').addEventListener('click', e => { if (e.target === $('viewer')) $('viewer').close(); });   // backdrop
-$('crop').addEventListener('click', () => openViewer(reviewing, $('crop')));
-$('crop').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(reviewing, $('crop')); } });
-feed.addEventListener('click', () => openViewer(byId('DF-004'), feed));
-
-// ---- 3D point cloud: a box building (W x H x D), window holes on a floor/column grid ----
-const W = 4.6, D = 2.1, H = 5.4, FLOORS = 6, scan = $('scan'), ctx = scan.getContext('2d');
-const home = { yaw: 0.36, pitch: 0.33, zoom: 1 };
-let cam = { ...home }, mode = 'points', showPins = true, pinHits = [], t = {};
-// Faces: 0 front (z+), 1 back (z-), 2 left (x-), 3 right (x+), 4 roof. Faces turned away from the camera are skipped.
-const NORMALS = [[0, 0, 1], [0, 0, -1], [-1, 0, 0], [1, 0, 0], [0, 1, 0]];
-const WALLS = [
-  { face: 0, at: (u, y) => [u * W, y, D], cols: 9 }, { face: 1, at: (u, y) => [u * W, y, -D], cols: 9 },
-  { face: 2, at: (u, y) => [-W, y, u * D], cols: 4 }, { face: 3, at: (u, y) => [W, y, u * D], cols: 4 },
-];
-const buckets = new Map();   // "kind|face" -> flat [x, y, z, ...]; kind 0 wall, 1 roof, 2 window recess, 3 ground, 4 noise
-(function build() {
-  let seed = 11;
-  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const add = (kind, face, x, y, z) => { const k = `${kind}|${face}`; buckets.has(k) || buckets.set(k, []); buckets.get(k).push(x, y, z); };
-  const hole = (u, v, cols) => { const a = (u * cols) % 1, b = (v * FLOORS) % 1; return v < .97 && a > .2 && a < .8 && b > .27 && b < .8; };
-  for (let i = 0; i < 130000; i++) {
-    const r = rnd(), u = rnd(), v = rnd(), j = (rnd() - .5) * .05;
-    if (r < .82) {                                   // walls with window holes; a few points sit inside the recess
-      const wall = WALLS[r < .29 ? 0 : r < .58 ? 1 : r < .7 ? 2 : 3], w = hole(u, v, wall.cols);
-      if (w && rnd() > .06) continue;
-      const [x, y, z] = wall.at(u * 2 - 1, v * H), [nx, , nz] = NORMALS[wall.face], inset = w ? -.35 : j;
-      add(w ? 2 : 0, wall.face, x + nx * inset, y, z + nz * inset);
-    } else if (r < .93) {                            // roof, parapet and a plant room
-      const x = u * 2 * W - W, z = v * 2 * D - D, edge = Math.abs(x) > W - .12 || Math.abs(z) > D - .12;
-      const room = x > -1.6 && x < .3 && z > -1.1 && z < .5;
-      add(1, 4, x, H + (edge ? rnd() * .32 : room ? rnd() * .65 : 0), z);
-    } else if (r < .99) {                            // ground slab
-      add(3, -1, (u * 2 - 1) * (W + 2.6), 0, (v * 2 - 1) * (D + 2.4));
-    } else {                                         // scan noise
-      add(4, -1, (u * 2 - 1) * (W + 3), rnd() * H * 1.1, (v * 2 - 1) * (D + 3));
-    }
-  }
-})();
-function project(x, y, z) {
-  const x1 = x * t.cy + z * t.sy, z1 = -x * t.sy + z * t.cy, y0 = y - H * .45;
-  const y2 = y0 * t.cp - z1 * t.sp, z2 = y0 * t.sp + z1 * t.cp, f = 40 / (40 - z2);
-  return [scan.width * .497 + x1 * t.s * f, scan.height * .5 - y2 * t.s * f, z2];
-}
-const pinPoint = ([a, y, face]) => face === 'front' ? [a, y, D] : [-W, y, a];
-function draw() {
-  if (!scan.width || $('building').hidden) return;
-  const dpr = scan.width / scan.clientWidth;
-  t = { cy: Math.cos(cam.yaw), sy: Math.sin(cam.yaw), cp: Math.cos(cam.pitch), sp: Math.sin(cam.pitch), s: cam.zoom * scan.height / 8.6 };
-  const facing = NORMALS.map(([nx, ny, nz]) => ny * t.sp + (-nx * t.sy + nz * t.cy) * t.cp);
-  ctx.clearRect(0, 0, scan.width, scan.height);
-  ctx.lineWidth = dpr;
-  const line = (a, b, style) => { const p = project(...a), q = project(...b); ctx.strokeStyle = style; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); };
-  for (let i = -7; i <= 7; i++) line([i, 0, -(D + 2.4)], [i, 0, D + 2.4], 'rgba(86,140,230,.13)');
-  for (let i = -4; i <= 4; i++) line([-(W + 2.6), 0, i], [W + 2.6, 0, i], 'rgba(86,140,230,.13)');
-  if (mode === 'points') {
-    // Solid translucent walls with dark window cut-outs, then the scan points on top.
-    const poly = (corners, style) => {
-      ctx.fillStyle = style; ctx.beginPath();
-      corners.forEach((c, i) => { const [x, y] = project(...c); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-      ctx.closePath(); ctx.fill();
-    };
-    for (const w of WALLS) {
-      const lit = facing[w.face];
-      if (lit < .03) continue;
-      poly([w.at(-1, 0), w.at(1, 0), w.at(1, H), w.at(-1, H)], `rgba(28,140,136,${(.1 + .2 * lit).toFixed(3)})`);
-      for (let f = 0; f < FLOORS; f++) for (let c = 0; c < w.cols; c++) {
-        const u0 = (c + .2) / w.cols * 2 - 1, u1 = (c + .8) / w.cols * 2 - 1, y0 = (f + .27) * H / FLOORS, y1 = (f + .8) * H / FLOORS;
-        poly([w.at(u0, y0), w.at(u1, y0), w.at(u1, y1), w.at(u0, y1)], 'rgba(5,12,22,.85)');
-      }
-    }
-    if (facing[4] > .03) poly([[-W, H, -D], [W, H, -D], [W, H, D], [-W, H, D]], 'rgba(40,170,160,.14)');
-    ctx.globalCompositeOperation = 'lighter';
-    const size = 1.2 * dpr;
-    for (const [key, pts] of buckets) {
-      const [kind, face] = key.split('|').map(Number), lit = face < 0 ? 1 : facing[face];
-      if (lit < .03) continue;
-      ctx.fillStyle = kind === 3 ? 'rgba(70,120,200,.2)' : kind === 4 ? 'rgba(94,234,212,.2)' : kind === 2 ? 'rgba(40,150,150,.16)'
-        : kind === 1 ? `rgba(120,240,228,${(.2 + .3 * lit).toFixed(3)})` : `rgba(60,214,200,${(.2 + .42 * lit).toFixed(3)})`;
-      for (let i = 0; i < pts.length; i += 3) { const [px, py] = project(pts[i], pts[i + 1], pts[i + 2]); ctx.fillRect(px, py, size, size); }
-    }
-    ctx.globalCompositeOperation = 'source-over';
-  } else {
-    const style = 'rgba(94,234,212,.55)';
-    for (const w of WALLS) {
-      if (facing[w.face] < .03) continue;
-      for (let f = 0; f <= FLOORS; f++) line(w.at(-1, f * H / FLOORS), w.at(1, f * H / FLOORS), style);
-      for (let c = 0; c <= w.cols; c++) line(w.at(c * 2 / w.cols - 1, 0), w.at(c * 2 / w.cols - 1, H), style);
-    }
-    for (const s of [-1, 1]) { line([-W, H, s * D], [W, H, s * D], style); line([s * W, H, -D], [s * W, H, D], style); }
-  }
-  pinHits = [];
-  if (!showPins) return;
-  for (const d of defects) {
-    const [x, y] = project(...pinPoint(d.pin)), r = 13 * dpr, on = d === reviewing, bad = rejected.has(d.id);
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = on ? d.color : '#262431'; ctx.fill();
-    ctx.lineWidth = dpr; ctx.strokeStyle = bad ? '#7A8599' : d.color; ctx.stroke();
-    ctx.fillStyle = on ? '#221B16' : bad ? '#7A8599' : d.color;
-    ctx.font = `700 ${11.2 * dpr}px "Cascadia Mono", Consolas, monospace`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(d.id.slice(-2), x, y + .5 * dpr);
-    pinHits.push({ d, x, y, r });
-  }
-}
-function resize() {
-  const r = scan.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-  if (!r.width) return;
-  scan.width = Math.round(r.width * dpr); scan.height = Math.round(r.height * dpr);
-  draw();
-}
-addEventListener('resize', () => { resize(); placeLabel(); });
-let drag = null;
-scan.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: false }; scan.setPointerCapture(e.pointerId); });
-scan.addEventListener('pointermove', e => {
-  if (!drag) return;
-  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
-  cam.yaw += dx * .008; cam.pitch = Math.max(.02, Math.min(1.3, cam.pitch + dy * .008));
-  drag.x = e.clientX; drag.y = e.clientY; draw();
-});
-scan.addEventListener('pointerup', e => {
-  if (drag && !drag.moved) {
-    const r = scan.getBoundingClientRect(), k = scan.width / r.width;
-    const hit = pinHits.find(p => Math.hypot(p.x - (e.clientX - r.left) * k, p.y - (e.clientY - r.top) * k) <= p.r + 3 * k);
-    if (hit) review(hit.d);
-  }
-  drag = null;
-});
-const zoomBy = f => { cam.zoom = Math.max(.5, Math.min(2.6, cam.zoom * f)); draw(); };
-scan.addEventListener('wheel', e => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
-scan.addEventListener('keydown', e => {
-  const act = { ArrowLeft: () => cam.yaw -= .08, ArrowRight: () => cam.yaw += .08, ArrowUp: () => cam.pitch = Math.max(.02, cam.pitch - .08),
-    ArrowDown: () => cam.pitch = Math.min(1.3, cam.pitch + .08), '+': () => zoomBy(1.1), '=': () => zoomBy(1.1), '-': () => zoomBy(1 / 1.1) }[e.key];
-  if (act) { e.preventDefault(); act(); draw(); }
-});
-document.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () =>
-  b.dataset.zoom === 'reset' ? (cam = { ...home }, draw()) : zoomBy(b.dataset.zoom === 'in' ? 1.2 : 1 / 1.2));
-document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
-  mode = b.dataset.mode;
-  document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  draw();
-});
-$('pins').onclick = () => { showPins = !showPins; $('pins').setAttribute('aria-pressed', showPins); draw(); };
-
-review(reviewing);
-if (location.hash.startsWith('#review-') && byId(location.hash.slice(8))) { review(byId(location.hash.slice(8))); show('building'); }
-document.fonts?.ready.then(placeLabel);
-addEventListener('load', placeLabel);
-</script>
+    <footer class="workspace-footer"><span><span class="status-dot"></span> Demo data</span><span>North Block inspection <span class="copy-separator">/</span> FLT-014</span></footer>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </main>
 </body>
 </html>
