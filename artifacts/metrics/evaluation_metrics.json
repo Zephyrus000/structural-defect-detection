@@ -1,7 +1,7 @@
 {
-  "timestamp": "2026-12-05T07:09:00.660391+00:00",
+  "timestamp": "2026-12-05T20:14:40.238086+00:00",
   "model_type": "CNN-Swin Hybrid Segmentation (Persistent Homology)",
-  "model_version": "v-de2b28cc4645",
+  "model_version": "v-ad6a61e34be7",
   "data_version": "v-d2f21aa3847c",
   "config": "studio7_smoke.yaml",
   "epochs": 2,
