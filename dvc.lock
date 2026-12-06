@@ -5,12 +5,28 @@ stages:
     deps:
     - path: .github/scripts/prepare_cif.py
       hash: md5
-      md5: 6170fb290b0feecb48bb300e4fb7ae23
-      size: 9853
+      md5: 7952bf3e0f6939e3717ceb2b490e6e2c
+      size: 233
     - path: scripts/mlops/preprocess_new_data.py
       hash: md5
-      md5: cb0931ed568f065e1f3712de47d23432
-      size: 8435
+      md5: 1cb806de5306d6776315250d647baf40
+      size: 360
+    - path: src/structural_defect_detection/data/manifest.py
+      hash: md5
+      md5: 263758ec062db528898a0214cf8fb399
+      size: 9370
+    - path: src/structural_defect_detection/mlops/preprocess_new_data.py
+      hash: md5
+      md5: 96fd5ff203d3371ecb3ab3c47e34b88a
+      size: 8515
+    - path: src/structural_defect_detection/mlops/workspace.py
+      hash: md5
+      md5: 2eb58368c8d1cd2115c0e1d885af4a78
+      size: 2420
+    - path: src/structural_defect_detection/workflows/prepare_cif.py
+      hash: md5
+      md5: 1c15fddb30b194d81c04f12bff51e196
+      size: 12270
     params:
       params.yaml:
         data:
@@ -22,11 +38,11 @@ stages:
     outs:
     - path: artifacts/data/current_stats.json
       hash: md5
-      md5: 32ea03393e3021e188a58a799564e8da
+      md5: bebe1417b7c1c4675f15a1855b4b2a60
       size: 1036
     - path: artifacts/metadata/data_version.txt
       hash: md5
-      md5: 188cc776e11de2351e31dff9efb8b13d
+      md5: 33b22a87ae2597840b41b07d99d1639b
       size: 70
     - path: artifacts/preprocessing/feature_columns.json
       hash: md5
@@ -51,12 +67,52 @@ stages:
       nfiles: 11
     - path: model.py
       hash: md5
-      md5: 97516e7a5868ec2032d4e6441d762f0b
-      size: 2828
+      md5: c5a3fa36bce47d9d613fa1b5012ed5b7
+      size: 380
     - path: scripts/mlops/train.py
       hash: md5
-      md5: cf6f5005178ed527f3b770195eb43ab9
-      size: 4302
+      md5: d1993ebcceaa49dd96e687d5d4e19d0f
+      size: 212
+    - path: src/structural_defect_detection/config.py
+      hash: md5
+      md5: cfb0b3bfc985a07646d71743ec4f9413
+      size: 19133
+    - path: src/structural_defect_detection/data
+      hash: md5
+      md5: 0da3197d0e2e64213d7c23ff9c891e61.dir
+      size: 58262
+      nfiles: 9
+    - path: src/structural_defect_detection/engine.py
+      hash: md5
+      md5: 37cf841ceeafd2c33a99cf888b68c336
+      size: 14832
+    - path: src/structural_defect_detection/evaluation.py
+      hash: md5
+      md5: d1f5297693d9149bad4adcdf4bc3a194
+      size: 7786
+    - path: src/structural_defect_detection/experiments
+      hash: md5
+      md5: 97c1df75c31a5bbb1892aaa983179583.dir
+      size: 27690
+      nfiles: 5
+    - path: src/structural_defect_detection/losses
+      hash: md5
+      md5: 805a511e28890a76f4a240ad7648f6b0.dir
+      size: 17247
+      nfiles: 6
+    - path: src/structural_defect_detection/mlops/train.py
+      hash: md5
+      md5: c30edc699d47d4adb360f8e5c85de015
+      size: 3714
+    - path: src/structural_defect_detection/mlops/workspace.py
+      hash: md5
+      md5: 2eb58368c8d1cd2115c0e1d885af4a78
+      size: 2420
+    - path: src/structural_defect_detection/models
+      hash: md5
+      md5: d1bf2af77ce190d4ceb2193ea95ebdce.dir
+      size: 7489
+      nfiles: 3
     params:
       params.yaml:
         training:
@@ -66,23 +122,23 @@ stages:
     outs:
     - path: artifacts/metadata/last_retrain.txt
       hash: md5
-      md5: 3768c1a405d71bdd1abdf186daee79b9
+      md5: c890d682016c5d1c97df4a78d4fb4a92
       size: 33
     - path: artifacts/metadata/model_version.txt
       hash: md5
-      md5: 304ac8da76b3088787ffb12a07b457ba
+      md5: 86772ca6eead6e03ec7f00b309ad42a3
       size: 15
     - path: artifacts/metrics/training_history.json
       hash: md5
-      md5: 1ca872c000f0eda40f9b58de1a6cb5dc
+      md5: 1c75d65a9b28da01314417779743f20d
       size: 930
     - path: artifacts/metrics/validation_summary.json
       hash: md5
-      md5: e6fd671802fd80cc94701ccedd4da9ad
+      md5: 9a5d22c44cef25cc6c4981912d94d382
       size: 2455
     - path: artifacts/models/best.pt
       hash: md5
-      md5: 1789247708c691410f81512b69010503
+      md5: 8d2865119ea4f14c05840e547684fcb3
       size: 7443910
     - path: reports/model_results.png
       hash: md5
@@ -93,40 +149,48 @@ stages:
     deps:
     - path: artifacts/metrics/training_history.json
       hash: md5
-      md5: 1ca872c000f0eda40f9b58de1a6cb5dc
+      md5: 1c75d65a9b28da01314417779743f20d
       size: 930
     - path: artifacts/metrics/validation_summary.json
       hash: md5
-      md5: e6fd671802fd80cc94701ccedd4da9ad
+      md5: 9a5d22c44cef25cc6c4981912d94d382
       size: 2455
     - path: artifacts/models/best.pt
       hash: md5
-      md5: 1789247708c691410f81512b69010503
+      md5: 8d2865119ea4f14c05840e547684fcb3
       size: 7443910
     - path: scripts/mlops/evaluate.py
       hash: md5
-      md5: 0cf51a43d7fc5561482e8ffe618abc41
-      size: 6998
+      md5: 6b8af134ad243a9fab57a2f0e188ecc7
+      size: 218
+    - path: src/structural_defect_detection/mlops/evaluate.py
+      hash: md5
+      md5: 9eb5f5b090d762d9ad2f674b47d988e1
+      size: 6802
+    - path: src/structural_defect_detection/mlops/workspace.py
+      hash: md5
+      md5: 2eb58368c8d1cd2115c0e1d885af4a78
+      size: 2420
     outs:
     - path: artifacts/metrics/evaluation_metrics.json
       hash: md5
-      md5: 1a0583efa9776754c8263692e8c1b5b1
-      size: 563
+      md5: f20a52e9f1f951dfbc6545a53fee58af
+      size: 520
     - path: reports/performance_report.html
       hash: md5
-      md5: 9bc9df25e929fda0c886ede53f5172fb
+      md5: e738bf731120a9f2c387db9488d52e58
       size: 2608
   monitor:
     cmd: python scripts/mlops/monitor.py
     deps:
     - path: artifacts/data/current_stats.json
       hash: md5
-      md5: 32ea03393e3021e188a58a799564e8da
+      md5: bebe1417b7c1c4675f15a1855b4b2a60
       size: 1036
     - path: artifacts/metrics/evaluation_metrics.json
       hash: md5
-      md5: 1a0583efa9776754c8263692e8c1b5b1
-      size: 563
+      md5: f20a52e9f1f951dfbc6545a53fee58af
+      size: 520
     - path: data/processed
       hash: md5
       md5: 5d9697a8cba329ea4737cfdeaad93503.dir
@@ -134,8 +198,16 @@ stages:
       nfiles: 11
     - path: scripts/mlops/monitor.py
       hash: md5
-      md5: d4922b768302d5bfe2036d501d44b437
-      size: 12441
+      md5: bc82b34662ab574e867e09a21227eda6
+      size: 404
+    - path: src/structural_defect_detection/mlops/monitor.py
+      hash: md5
+      md5: 33a10daca8b22f870da7d70415313164
+      size: 11846
+    - path: src/structural_defect_detection/mlops/workspace.py
+      hash: md5
+      md5: 2eb58368c8d1cd2115c0e1d885af4a78
+      size: 2420
     params:
       params.yaml:
         monitoring:
@@ -148,7 +220,7 @@ stages:
     outs:
     - path: artifacts/metrics/monitoring_metrics.json
       hash: md5
-      md5: fd3a562d3fcf69e6de780768d66be6c7
+      md5: ed873339a72bfe4ee3e3fba3754229da
       size: 206
     - path: monitoring/alerts/alerts.json
       hash: md5
@@ -156,9 +228,9 @@ stages:
       size: 2
     - path: reports/drift_report.json
       hash: md5
-      md5: 4df66bc13404f7c32c9cd6e769df4d85
+      md5: ea33f1dbd0ea33ab50b001946b6d1d90
       size: 1407
     - path: reports/monitoring_dashboard.html
       hash: md5
-      md5: 6f796fb0cdbba51d141bd11ab9825da8
+      md5: 592959327069a264f974f191bbf9c340
       size: 2783
