@@ -25,7 +25,7 @@ def _ultralytics_device(device):
 
 
 class YoloDetector:
-    """Run a validated Ultralytics detector on RGB frames."""
+    """Run Ultralytics on an explicitly padded, normalized RGB tensor."""
 
     def __init__(self, weights: Path, device, options=None):
         from ultralytics import YOLO
@@ -38,12 +38,28 @@ class YoloDetector:
                              f"task={self.model.task} names={names}")
 
     def __call__(self, rgb: np.ndarray, imgsz: tuple):
-        bgr = np.ascontiguousarray(rgb[..., ::-1])
+        import torch
+
+        height, width = rgb.shape[:2]
+        input_height, input_width = imgsz
+        if height > input_height or width > input_width:
+            raise ValueError(f"Detector image {height}×{width} exceeds input {input_height}×{input_width}")
+        top, left = (input_height - height) // 2, (input_width - width) // 2
+        tensor = torch.empty((1, 3, input_height, input_width), dtype=torch.float32)
+        if (height, width) != imgsz:
+            tensor.fill_(PAD_VALUE)
+        tensor[0, :, top:top + height, left:left + width].copy_(
+            torch.from_numpy(rgb).permute(2, 0, 1)
+        )
+        tensor.div_(255)
+
         options = self.options | {"imgsz": imgsz, "device": self.device}
-        result = self.model.predict(bgr, **options)[0]
-        assert result.orig_shape == bgr.shape[:2]
+        result = self.model.predict(tensor, **options)[0]
+        assert result.orig_shape == imgsz
         boxes = result.boxes
-        return boxes.xyxy.cpu().numpy(), boxes.conf.cpu().numpy(), boxes.cls.int().cpu().numpy()
+        xyxy = boxes.xyxy.float().cpu().numpy()
+        xyxy = xyxy - np.array([left, top, left, top], dtype=xyxy.dtype)
+        return xyxy, boxes.conf.cpu().numpy(), boxes.cls.int().cpu().numpy()
 
 
 class YoloSegmenter:
@@ -85,7 +101,10 @@ class CnnSegmenter:
         self.torch = torch
         self.device = torch.device("cpu" if str(device) == "cpu" else f"cuda:{int(device)}")
         raw = yaml.safe_load(Path(resolved).read_text(encoding="utf-8"))
-        cfg = ConfigLoader.from_dict({key: raw[key] for key in ("data", "model")})
+        settings = {key: raw[key] for key in ("data", "model")}
+        # Three-class ROI checkpoints validate evaluation mode and PH loss weight.
+        settings.update({key: raw[key] for key in ("evaluation", "loss") if key in raw})
+        cfg = ConfigLoader.from_dict(settings)
         model = build_model(cfg.model, initialize=False)
         state = torch.load(weights, map_location="cpu", weights_only=False)
         model.load_state_dict(state["model"], strict=True)
@@ -111,10 +130,12 @@ class Service:
     segmenter_names: dict                  # key -> display name
     errors: dict = field(default_factory=dict)   # what failed to load, by component
     lock: threading.Lock = field(default_factory=threading.Lock)
+    enabled_presets: frozenset[str] = frozenset(PRESETS)
 
     def ready_presets(self) -> dict:
         ok = self.detector is not None
-        return {name: ok and preset.segmenter in self.segmenters for name, preset in PRESETS.items()}
+        return {name: ok and name in self.enabled_presets and preset.segmenter in self.segmenters
+                for name, preset in PRESETS.items()}
 
 
 def load_config(path: Path) -> dict:
@@ -125,24 +146,34 @@ def load_config(path: Path) -> dict:
 
 
 def load_service(config: dict) -> Service:
-    """Load every configured model once and warm it up. A component that fails is recorded in
+    """Load and warm the models used by enabled presets. A component that fails is recorded in
     `errors` so /health can say why, and presets needing it report not ready (HTTP 503)."""
     base, device = config["_base"], config.get("device", 0)
     geometry = InspectionGeometry.from_config(config)
+    enabled_presets = frozenset(config.get("enabled_presets", PRESETS))
+    unknown = enabled_presets - PRESETS.keys()
+    if unknown:
+        raise ValueError(f"Unknown enabled inspection presets: {', '.join(sorted(unknown))}")
+    active = [PRESETS[name] for name in enabled_presets]
+    needed_segmenters = {preset.segmenter for preset in active}
+
     def resolve(value):
         return (base / value).resolve()
+
     errors, segmenters, names = {}, {}, {}
 
     detector, det_cfg = None, config.get("detector", {})
     try:
         detector = YoloDetector(resolve(det_cfg["weights"]), device, det_cfg.get("options"))
-        for hw in {preset.detector_hw for preset in PRESETS.values()}:
+        for hw in {preset.detector_hw for preset in active}:
             detector(np.zeros((*hw, 3), np.uint8), hw)            # warm-up per input size
     except Exception as error:  # noqa: BLE001 - reported through /health
         errors["detector"] = f"{type(error).__name__}: {error}"
         detector = None
 
     for key, seg_cfg in (config.get("segmenters") or {}).items():
+        if key in {"cnn", "yolo"} and key not in needed_segmenters:
+            continue
         try:
             if key == "yolo":
                 segmenter = YoloSegmenter(resolve(seg_cfg["weights"]), device, geometry.roi_size, seg_cfg.get("options"))
@@ -155,4 +186,5 @@ def load_service(config: dict) -> Service:
         except Exception as error:  # noqa: BLE001
             errors[f"segmenter.{key}"] = f"{type(error).__name__}: {error}"
 
-    return Service(det_cfg.get("name", "detector"), detector, segmenters, names, errors)
+    return Service(det_cfg.get("name", "detector"), detector, segmenters, names, errors,
+                   enabled_presets=enabled_presets)

@@ -7,6 +7,7 @@ export function mountPhotoInspection(form, {
   const byId = id => document.getElementById(id);
   const svg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
   const input = byId('inspect-image');
+  const presetPicker = byId('inspect-preset');
   const submit = form.querySelector('button[type="submit"]');
   const cancel = byId('inspect-cancel');
   const player = byId('inspect-video');
@@ -26,6 +27,35 @@ export function mountPhotoInspection(form, {
   let activeRequest;
   let videoUrl;
   let selectedFrame;
+  let healthRequest;
+
+  async function readPresetAvailability() {
+    try {
+      const healthUrl = new URL('health', form.action);
+      const response = await fetch(healthUrl, {cache: 'no-store', signal: AbortSignal.timeout(2500)});
+      if (!response.ok && response.status !== 503) return;
+      const health = await response.json();
+      const presets = health?.presets;
+      if (typeof health?.ready !== 'boolean' || !presets || typeof presets !== 'object' || Array.isArray(presets)) return;
+      if (Object.values(presets).some(ready => typeof ready !== 'boolean')) return;
+
+      const options = Array.from(presetPicker.options);
+      for (const option of options) option.disabled = presets[option.value] === false;
+      const selected = presetPicker.selectedOptions[0];
+      if (!selected || selected.disabled) {
+        const fallback = options.find(option => presets[option.value] === true) ?? options.find(option => !option.disabled);
+        if (fallback) presetPicker.value = fallback.value;
+      }
+      return options.some(option => !option.disabled);
+    } catch {
+      // Inspection can still work with older or custom endpoints without model health data.
+    }
+  }
+
+  function refreshPresets() {
+    healthRequest ??= readPresetAvailability().finally(() => { healthRequest = undefined; });
+    return healthRequest;
+  }
 
   function showStatus(message, isError = false) {
     status.hidden = !message;
@@ -84,7 +114,15 @@ export function mountPhotoInspection(form, {
       const label = labels[detection.label] ?? detection.label;
       const description = `${label} · ${(detection.confidence * 100).toFixed(1)}%`;
       const item = document.createElement('li');
-      item.textContent = description;
+      if (detection.defect_id) {
+        const link = document.createElement('a');
+        link.href = `#defects/${encodeURIComponent(detection.defect_id)}`;
+        link.textContent = description;
+        link.setAttribute('aria-label', `Review saved defect: ${description}`);
+        item.append(link);
+      } else {
+        item.textContent = description;
+      }
       detections.append(item);
 
       const [left, top, right, bottom] = detection.bbox_xyxy;
@@ -101,8 +139,11 @@ export function mountPhotoInspection(form, {
       boxes.append(box);
     }
 
-    const [tensorHeight, tensorWidth] = data.models.detector_input_hw;
-    byId('inspect-details').textContent = `${data.preset} · ${tensorWidth} × ${tensorHeight} · ${data.timing_ms.total} ms on server`;
+    const name = Array.from(presetPicker.options).find(option => option.value === data.preset)?.label ?? data.preset;
+    const original = data.source_image;
+    const resized = original && (original.width !== width || original.height !== height);
+    const sourceSize = resized ? ` (submitted ${original.width} × ${original.height})` : '';
+    byId('inspect-details').textContent = `${name} · ${width} × ${height} processed${sourceSize} · ${data.timing_ms.total} ms on server`;
     result.hidden = false;
   }
 
@@ -168,6 +209,12 @@ export function mountPhotoInspection(form, {
     }
   }
 
+  async function fetchFrameAsset(asset, description, signal) {
+    const response = await fetch(asset.url, {signal});
+    if (!response.ok) throw new Error(`Could not load the ${description} for this frame.`);
+    return response.blob();
+  }
+
   async function inspectVideo(url, preset, signal) {
     const decoder = document.createElement('video');
     decoder.preload = 'auto';
@@ -193,14 +240,12 @@ export function mountPhotoInspection(form, {
         const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
         if (!image) throw new Error('Could not read the current frame.');
         const data = await inspectImage(image, preset, signal);
-        let crackMask;
-        if (data.crack_mask) {
-          const response = await fetch(data.crack_mask.url, {signal});
-          if (!response.ok) throw new Error('Could not load the crack mask for this frame.');
-          crackMask = await response.blob();
-        }
+        const [processed, crackMask] = await Promise.all([
+          fetchFrameAsset(data.image, 'processed photo', signal),
+          data.crack_mask && fetchFrameAsset(data.crack_mask, 'crack mask', signal),
+        ]);
         signal.throwIfAborted();
-        const frame = {time, data, imageUrl: URL.createObjectURL(image), maskUrl: crackMask && URL.createObjectURL(crackMask)};
+        const frame = {time, data, imageUrl: URL.createObjectURL(processed), maskUrl: crackMask && URL.createObjectURL(crackMask)};
         frames.push(frame);
         const found = data.detections.length;
         framePicker.add(new Option(`${frameTime(time)} · ${found} ${found === 1 ? 'defect' : 'defects'}`, index));
@@ -235,9 +280,12 @@ export function mountPhotoInspection(form, {
     displayVideoFrame(frame);
   });
   cancel.addEventListener('click', () => activeRequest?.abort());
+  presetPicker.addEventListener('focus', refreshPresets);
   window.addEventListener('hashchange', () => {
     if (byId('inspect-screen').hidden) player.pause();
+    else refreshPresets();
   });
+  if (!byId('inspect-screen').hidden) refreshPresets();
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -245,13 +293,17 @@ export function mountPhotoInspection(form, {
     if (!file) return;
     clearResult();
     const request = new AbortController();
-    const preset = byId('inspect-preset').value;
     activeRequest = request;
     submit.disabled = true;
     cancel.hidden = !videoUrl;
     showStatus(videoUrl ? 'Reading video…' : 'Inspecting photo…');
 
     try {
+      const hasPreset = await refreshPresets();
+      if (activeRequest !== request) return;
+      request.signal.throwIfAborted();
+      if (hasPreset === false) throw new Error('No model presets are ready. Try again when the inference service has started.');
+      const preset = presetPicker.value;
       if (videoUrl) {
         await inspectVideo(videoUrl, preset, request.signal);
         return;

@@ -1,0 +1,28 @@
+device: cpu
+max_upload_mb: 25
+results_kept: 4
+cors_origins: []
+enabled_presets: [demo_960_quality, demo_960_fast, demo_fhd_quality]
+
+roi:
+  size: 512
+  batch: 1
+  margin: 0.15
+  minimum_margin: 16
+
+detector:
+  name: yolo11n-det-cubit-960
+  weights: models/detector/best.pt
+  options:
+    conf: 0.25
+    iou: 0.70
+    max_det: 300
+
+segmenters:
+  yolo:
+    name: yolo11n-seg-cubit-epoch100
+    weights: models/yolo-seg/best.pt
+  cnn:
+    name: cnn-multi-teacher-kd
+    weights: models/cnn/best.pt
+    resolved: models/cnn/resolved.yaml

@@ -1,0 +1,6 @@
+ultralytics-opencv-headless==8.4.225
+opencv-python-headless>=4.10,<5
+fastapi>=0.115,<1
+uvicorn>=0.32,<1
+python-multipart>=0.0.20,<1
+PyYAML>=6,<7

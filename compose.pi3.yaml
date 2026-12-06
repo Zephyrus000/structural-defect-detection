@@ -1,0 +1,40 @@
+services:
+  inference:
+    image: sdd-inspection-pi3:local
+    platform: linux/arm64
+    build:
+      context: .
+      dockerfile: deploy/pi3.Dockerfile
+      args:
+        ARM_BASE: ${SDD_PI3_BASE_IMAGE:-python:3.14-slim-trixie}
+        ARM_PYTHON: ${SDD_PI3_BASE_PYTHON:-/usr/local/bin/python}
+    ports:
+      - "127.0.0.1:${SDD_PI3_PORT:-8001}:8000"
+    cpus: 4
+    mem_limit: 1g
+    memswap_limit: 1g
+    init: true
+    environment:
+      SDD_BACKEND_CONFIG: /app/deploy/pi3.yaml
+      SDD_REVIEW_DB: /var/lib/inspect/reviews.sqlite3
+      OMP_NUM_THREADS: "2"
+      MALLOC_ARENA_MAX: "2"
+      MALLOC_MMAP_THRESHOLD_: "131072"
+      ONEDNN_PRIMITIVE_CACHE_CAPACITY: "32"
+    volumes:
+      - type: bind
+        source: ${SDD_PI_MODELS_DIR:-./backend/models}
+        target: /app/deploy/models
+        read_only: true
+      - type: volume
+        source: reviews
+        target: /var/lib/inspect
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/qemu-aarch64", "-cpu", "cortex-a53", "/opt/pi3-python", "/opt/pi3-python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).close()"]
+      interval: 20s
+      timeout: 10s
+      start_period: 3m
+      retries: 3
+
+volumes:
+  reviews:

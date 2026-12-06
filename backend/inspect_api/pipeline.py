@@ -1,8 +1,8 @@
-"""Decode images, detect defects, and stitch crack ROI predictions into a full-frame mask.
+"""Decode and resize images, detect defects, and stitch crack ROI predictions.
 
 Everything here is model-agnostic: a detector and a segmenter are plain callables (see models.py),
-so the geometry can be tested without checkpoints. All coordinates are pixels of the EXIF-corrected
-original image, which is the only coordinate system of the API.
+so the geometry can be tested without checkpoints. Result coordinates and masks use the resized,
+EXIF-corrected image without detector padding.
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ CLASS_LABELS = {0: "crack", 1: "spalling", 2: "moisture"}
 JPEG_MAGIC = b"\xff\xd8\xff"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
-# detector(rgb HxWx3 uint8, imgsz (h, w)) -> (xyxy float[N,4], confidence float[N], class_id int[N])
+# Detector boxes are relative to the input RGB image. imgsz is the padded tensor shape (h, w).
 Detector = Callable[[np.ndarray, tuple], tuple]
 # segmenter(batch Nx512x512x3 uint8 RGB) -> N maps 512x512 float (probability or 0/1 union mask)
 Segmenter = Callable[[np.ndarray], Sequence[np.ndarray]]
@@ -47,15 +47,16 @@ Segmenter = Callable[[np.ndarray], Sequence[np.ndarray]]
 @dataclass(frozen=True)
 class Preset:
     name: str
-    detector_hw: tuple
+    detector_hw: tuple[int, int]
     segmenter: str          # key in the service's segmenters ("yolo" or "cnn")
     mask_threshold: float   # applied after resizing the ROI map back to the crop
+    content_hw: tuple[int, int] | None = None   # when smaller than the detector tensor
 
 
 PRESETS = {
     "demo_960_quality": Preset("demo_960_quality", (960, 960), "yolo", 0.50),
     "demo_960_fast": Preset("demo_960_fast", (960, 960), "cnn", 0.85),
-    "demo_fhd_quality": Preset("demo_fhd_quality", (1088, 1920), "yolo", 0.50),
+    "demo_fhd_quality": Preset("demo_fhd_quality", (1088, 1920), "yolo", 0.50, (1080, 1920)),
 }
 DEFAULT_PRESET = "demo_960_quality"
 
@@ -78,13 +79,24 @@ def decode_image(data: bytes) -> tuple:
         raise InputError(415, "unsupported_media_type", "Chỉ nhận ảnh JPEG hoặc PNG")
     try:
         with Image.open(io.BytesIO(data)) as image:
-            image.load()
-            rgb = ImageOps.exif_transpose(image).convert("RGB")
+            ImageOps.exif_transpose(image, in_place=True)
+            rgb = np.array(image if image.mode == "RGB" else image.convert("RGB"), dtype=np.uint8)
     except Image.DecompressionBombError:
         raise InputError(413, "image_too_large", "Ảnh có quá nhiều điểm ảnh") from None
     except Exception:  # truncated or corrupt file
         raise InputError(422, "invalid_image", "Không đọc được ảnh") from None
-    return np.ascontiguousarray(np.asarray(rgb, dtype=np.uint8)), kind
+    return rgb, kind
+
+
+def resize_for_preset(rgb: np.ndarray, preset: Preset) -> np.ndarray:
+    """Fit the visible image within the preset's bounds while retaining its aspect ratio."""
+    height, width = rgb.shape[:2]
+    max_height, max_width = preset.content_hw or preset.detector_hw
+    scale = min(max_height / height, max_width / width)
+    if scale >= 1:
+        return rgb
+    size = max(1, round(width * scale)), max(1, round(height * scale))
+    return cv2.resize(rgb, size, interpolation=cv2.INTER_AREA)
 
 
 def clean_boxes(xyxy, confidence, class_id, width: int, height: int) -> list:
@@ -156,7 +168,7 @@ def inspect(
     rgb: np.ndarray, preset: Preset, detector: Detector, segmenter: Segmenter,
     geometry: InspectionGeometry = DEFAULT_GEOMETRY,
 ) -> Inspection:
-    """Steps 2-7 on a decoded image. `rgb` is the EXIF-corrected original."""
+    """Detect, crop and stitch masks on the RGB image prepared for the selected preset."""
     height, width = rgb.shape[:2]
     started = time.perf_counter()
     raw = detector(rgb, preset.detector_hw)
@@ -195,7 +207,7 @@ def inspect(
 
 
 def encode_image(rgb: np.ndarray, kind: str) -> tuple:
-    """The EXIF-corrected image the detector saw, as (bytes, media type)."""
+    """Encode the visible inspection image as (bytes, media type)."""
     bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
     if kind == "JPEG":
         ok, buf = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])

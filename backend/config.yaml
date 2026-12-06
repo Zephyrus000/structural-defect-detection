@@ -2,8 +2,9 @@
 # hands over into backend/models/ (they are git-ignored); do not load them from .cache/.
 device: 0              # CUDA GPU index, or "cpu"
 max_upload_mb: 25      # larger uploads get HTTP 413
-results_kept: 32       # recent results kept in memory for the image / mask URLs
-cors_origins: ["*"]    # restrict to the webapp origin when deploying
+results_kept: 32       # recent results without detections kept in memory
+review_db: ../var/inspection/reviews.sqlite3  # override with SDD_REVIEW_DB
+cors_origins: []      # the local UI accesses the API on the same origin
 
 roi:
   size: 512

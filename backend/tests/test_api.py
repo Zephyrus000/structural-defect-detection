@@ -3,6 +3,7 @@ import io
 import pytest
 from conftest import scene
 from fastapi.testclient import TestClient
+from inspect_api import models
 from inspect_api.app import create_app
 from inspect_api.models import Service
 from PIL import Image
@@ -45,12 +46,13 @@ def test_inspect_contract_and_result_urls(client):
     body = response.json()
     assert body["preset"] == "demo_960_quality" and body["has_detections"]
     assert body["image"]["width"] == 400 and body["image"]["height"] == 300
+    assert body["source_image"] == {"width": 400, "height": 300}
     assert body["models"] == {"detector": "fake-det", "detector_input_hw": [960, 960],
                               "segmenter": "fake-seg", "roi_input_hw": [512, 512]}
     crack, spall = body["detections"]
     assert set(crack) == {"id", "class_id", "label", "confidence", "bbox_xyxy", "crop_xyxy", "mask_status"}
     assert crack["mask_status"] == "available" and spall["mask_status"] == "box_only"
-    assert set(body["timing_ms"]) == {"decode", "detect", "segment_and_stitch", "encode", "total"}
+    assert set(body["timing_ms"]) == {"decode", "resize", "detect", "segment_and_stitch", "encode", "total"}
 
     image = client.get(body["image"]["url"])
     mask = client.get(body["crack_mask"]["url"])
@@ -120,3 +122,116 @@ def test_old_results_are_evicted(client):
     post(client, jpeg()), post(client, jpeg())       # results_kept = 2
     response = client.get(first["image"]["url"])
     assert response.status_code == 404 and response.json()["error"]["code"] == "not_found"
+
+
+def test_defect_review_and_assets_survive_restart(fake_service, monkeypatch, tmp_path):
+    monkeypatch.setenv("SDD_REVIEW_DB", str(tmp_path / "reviews.sqlite3"))
+
+    def load(_config):
+        return fake_service
+
+    with TestClient(create_app(CONFIG, load=load)) as client:
+        result = post(client, jpeg()).json()
+        crack, spalling = result["detections"]
+        crack_path = f"/api/v1/defects/{crack['defect_id']}"
+        original_bytes = client.get(result["image"]["url"]).content
+        mask_bytes = client.get(result["crack_mask"]["url"]).content
+        body = {"status": "confirmed", "note": "Crack confirmed after image review"}
+        response = client.patch(crack_path, json=body)
+        assert response.status_code == 200
+        review = response.json()
+        assert review["status"] == body["status"] and review["note"] == body["note"]
+        assert review["reviewed_at"]
+        assert client.patch(crack_path, json=body).json() == review
+
+    with TestClient(create_app(CONFIG, load=load)) as client:
+        first_page = client.get("/api/v1/defects?limit=1").json()
+        assert [row["id"] for row in first_page["defects"]] == [spalling["defect_id"]]
+        assert first_page["defects"][0]["status"] == "pending"
+        second_page = client.get("/api/v1/defects", params={"before": first_page["next_cursor"]})
+        assert second_page.json() == {"defects": [review], "next_cursor": None}
+        assert client.get(crack_path).json() == review
+        assert review["detection"]["bbox_xyxy"] == crack["bbox_xyxy"]
+        assert review["detection"]["crop_xyxy"] == crack["crop_xyxy"]
+
+        image = client.get(review["image"]["url"])
+        mask = client.get(review["crack_mask"]["url"])
+        assert image.status_code == 200 and image.content == original_bytes
+        assert mask.status_code == 200 and mask.content == mask_bytes
+
+        pending = client.patch(crack_path, json={"status": "pending"}).json()
+        assert pending["reviewed_at"] is None and pending["note"] == body["note"]
+
+
+def test_empty_inspections_and_malformed_reviews_do_not_create_defects(fake_service, tmp_path):
+    fake_service.detector.boxes = fake_service.detector.classes = fake_service.detector.scores = ()
+    config = CONFIG | {"review_db": tmp_path / "reviews.sqlite3"}
+    with TestClient(create_app(config, load=lambda _cfg: fake_service)) as client:
+        result = post(client, jpeg()).json()
+        assert result["detections"] == []
+        assert client.get(result["image"]["url"]).status_code == 200
+        assert client.get("/api/v1/defects").json() == {"defects": [], "next_cursor": None}
+        assert client.get("/api/v1/defects?before=0").status_code == 422
+
+        defect = "/api/v1/defects/missing"
+        assert client.get(defect).status_code == 404
+        assert client.patch(defect, json={"status": "rejected"}).status_code == 404
+        assert client.patch(defect, json={"status": "unknown"}).status_code == 422
+        body = {"status": "pending", "note": "a" * 1001}
+        assert client.patch(defect, json=body).status_code == 422
+        malformed = client.patch(defect, content="{", headers={"Content-Type": "application/json"})
+        assert malformed.status_code == 422
+
+
+def test_only_enabled_presets_are_warmed(monkeypatch, tmp_path):
+    detector_sizes = []
+    monkeypatch.setattr(models, "YoloDetector", lambda *_: lambda _rgb, size: detector_sizes.append(size))
+    monkeypatch.setattr(models, "YoloSegmenter", lambda *_: lambda _batch: None)
+    config = {
+        "_base": tmp_path,
+        "enabled_presets": ["demo_960_quality"],
+        "detector": {"weights": "detector.pt"},
+        "segmenters": {"yolo": {"weights": "segmenter.pt"}, "cnn": {}},
+    }
+    service = models.load_service(config)
+    assert detector_sizes == [(960, 960)] and service.errors == {}
+    assert service.ready_presets() == {
+        "demo_960_quality": True, "demo_960_fast": False, "demo_fhd_quality": False,
+    }
+
+
+@pytest.mark.parametrize("preset, divisor, tensor_hw", [
+    ("demo_fhd_quality", 2, (1088, 1920)),
+    ("demo_960_quality", 4, (960, 960)),
+])
+def test_large_upload_resizes_before_detect_and_stitches_on_visible_image(
+    fake_service, client, preset, divisor, tensor_hw,
+):
+    upload = Image.new("RGB", (3840, 2160), "black")
+    upload.paste("white", (520, 400, 640, 520))
+    buffer = io.BytesIO()
+    upload.save(buffer, "JPEG")
+
+    box = [value // divisor for value in (500, 380, 660, 540)]
+    fake_service.detector.boxes = (box,)
+    fake_service.detector.classes = (0,)
+    fake_service.detector.scores = (0.9,)
+
+    response = post(client, buffer.getvalue(), preset=preset)
+    assert response.status_code == 200
+    body = response.json()
+    width, height = 3840 // divisor, 2160 // divisor
+    assert body["source_image"] == {"width": 3840, "height": 2160}
+    assert fake_service.detector.calls == [((height, width, 3), tensor_hw)]
+    assert body["image"] == {"url": f"/api/v1/results/{body['request_id']}/image",
+                             "width": width, "height": height}
+    crack, = body["detections"]
+    assert crack["bbox_xyxy"] == box
+    assert crack["crop_xyxy"] == [box[0] - 16, box[1] - 16, box[2] + 16, box[3] + 16]
+    assert crack["mask_status"] == "available"
+
+    image = Image.open(io.BytesIO(client.get(body["image"]["url"]).content))
+    mask = Image.open(io.BytesIO(client.get(body["crack_mask"]["url"]).content))
+    assert image.size == mask.size == (width, height)
+    assert mask.getpixel((580 // divisor, 460 // divisor)) == 255
+    assert mask.getpixel((0, 0)) == 0

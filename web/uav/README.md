@@ -1,13 +1,14 @@
 # UAV inspection console
 
-The FastAPI backend serves this browser application at `/uav/`. The live flight and building views use sample data. The media inspection view sends real photos and sampled video frames to the configured image endpoint.
+The inspection console is served at `/uav/`. The live flight and building views use sample data. [Inspect media](http://127.0.0.1:8000/uav/#inspect) sends photos and sampled video frames to the configured image endpoint. With a review database configured, each detected defect links to [Saved defects](http://127.0.0.1:8000/uav/#defects), where reviewers can inspect the source image, ROI and available crack mask, then save a review status and note.
 
 | Module | Responsibility |
 | --- | --- |
-| [main.js](main.js) | Create the dashboard, persistence store, and upload controller for the page |
+| [main.js](main.js) | Mount the dashboard, media uploader, and review controls |
 | [app.js](app.js) | Route between screens and coordinate simulation playback and review |
 | [demo-data.js](demo-data.js) | Simulated capture metadata and sample detections |
 | [photo-inspection.js](photo-inspection.js) | Inspect JPEG or PNG files and sampled MP4 or WebM frames, and render model overlays |
+| [saved-defects.js](saved-defects.js) | Load model detections and save reviews through the persistent defect API |
 | [review-store.js](review-store.js) | Save sample detections and rejection labels in browser IndexedDB |
 | [scan-view.js](scan-view.js) | Draw the building scene and place selectable defect pins |
 | [assets/overlays.js](assets/overlays.js) | Reference overlay data and source attribution |

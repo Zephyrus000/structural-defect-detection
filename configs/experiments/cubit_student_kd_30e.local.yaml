@@ -1,0 +1,30 @@
+base: cubit_cnn_depthwise_3class_roi_multi_teacher_kd.yaml
+data:
+  sources:
+    - name: cubit-inseg-roi
+      root: cubit_kd_demo_bundle/.cache/cubit_seg_roi_512/dataset
+      manifest: manifest_3class.csv
+      label_class: crack
+    - name: cubit-inseg-spalling-roi
+      root: cubit_kd_demo_bundle/.cache/cubit_spalling_roi_512_ready
+      manifest: manifest_3class.csv
+      label_class: spalling
+    - name: cubit-det-moisture-roi
+      root: cubit_kd_demo_bundle/.cache/cubit_moisture_roi_512_ready
+      manifest: manifest_3class.csv
+      label_class: moisture
+      weight: 3
+training:
+  epochs: 30
+  early_stop_patience: 0
+  distillation:
+    teacher_checkpoint: .cache/kd_demo/teachers/hybrid_best.pt
+    yolo:
+      checkpoint: .cache/kd_demo/teachers/yolo11n_seg_best.pt
+      cache_dir: .cache/kd_demo/yolo_roi_cache
+runtime:
+  micro_batch: 8
+  workers: 4
+  amp_dtype: bfloat16
+output:
+  root: artifacts

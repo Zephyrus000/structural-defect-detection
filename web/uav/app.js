@@ -203,7 +203,7 @@ export class InspectionDashboard {
 
   openInspectionScreen() {
     const [route, id] = window.location.hash.slice(1).split('/');
-    const target = ['analysis', 'inspect'].includes(route) ? route : 'live';
+    const target = ['analysis', 'inspect', 'defects'].includes(route) ? route : 'live';
     const didSwitch = this.activeScreen !== target;
     this.selected = target === 'analysis' ? this.detections.find(defect => defect.id === id) ?? null : null;
     this.activeScreen = target;
@@ -212,8 +212,9 @@ export class InspectionDashboard {
       if (link.dataset.screen === target) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    get('simulation-badge').hidden = target === 'inspect';
-    get('simulation-footer').hidden = target === 'inspect';
+    const isSimulation = target === 'live' || target === 'analysis';
+    get('simulation-badge').hidden = !isSimulation;
+    get('simulation-footer').hidden = !isSimulation;
     document.title = `AeroInspect — ${get(`${target}-title`).textContent}`;
 
     if (target === 'analysis' && !this.scan) {

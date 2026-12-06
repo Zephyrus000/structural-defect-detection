@@ -11,6 +11,11 @@
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <filter id="inspect-mask-color" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feColorMatrix values="0 0 0 0 1  0 0 0 0 .72  0 0 0 0 .22  .8 0 0 0 0"/>
+      </filter>
+    </defs>
     <symbol id="i-brand" viewBox="0 0 24 24"><path d="M12 3 21 8v8l-9 5-9-5V8l9-5Z M3 8l9 5 9-5 M12 13v8 M7.5 5.5l9 5v3"/></symbol>
     <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></symbol>
     <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z M3 8l9 5 9-5 M12 13v8"/></symbol>
@@ -48,6 +53,7 @@
         <a href="#live" data-screen="live" aria-current="page"><svg class="icon"><use href="#i-video"/></svg>Live inspection</a>
         <a href="#analysis" data-screen="analysis"><svg class="icon"><use href="#i-cube"/></svg>Building analysis</a>
         <a href="#inspect" data-screen="inspect"><svg class="icon"><use href="#i-image"/></svg>Inspect media</a>
+        <a href="#defects" data-screen="defects"><svg class="icon"><use href="#i-history"/></svg>Saved defects</a>
       </nav>
       <span class="demo-badge" id="simulation-badge"><span class="status-dot"></span>Simulation</span>
     </div>
@@ -179,7 +185,7 @@
           <select id="inspect-preset" name="preset">
             <option value="demo_960_quality">960 · Quality</option>
             <option value="demo_960_fast">960 · Fast</option>
-            <option value="demo_fhd_quality">Full HD · Quality</option>
+            <option value="demo_fhd_quality">Full HD 1080p · Quality</option>
           </select>
         </label>
         <button class="action primary-action" type="submit">Run inspection</button>
@@ -207,11 +213,6 @@
             <div id="inspect-source"></div>
             <div id="inspect-mask" aria-hidden="true"></div>
             <svg id="inspect-overlay" class="inspect-boxes" aria-hidden="true">
-              <defs>
-                <filter id="inspect-mask-color" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-                  <feColorMatrix values="0 0 0 0 1  0 0 0 0 .72  0 0 0 0 .22  .8 0 0 0 0"/>
-                </filter>
-              </defs>
               <g id="inspect-boxes"></g>
             </svg>
           </div>
@@ -220,6 +221,66 @@
           <h2 id="inspect-findings-title">Results</h2>
           <p id="inspect-details"></p>
           <ol id="inspect-detections"></ol>
+        </section>
+      </div>
+    </section>
+
+    <section id="defects-screen" aria-labelledby="defects-title" hidden>
+      <div class="screen-heading"><h1 id="defects-title" tabindex="-1">Saved defects</h1></div>
+      <div class="work-grid saved-defects-grid">
+        <section class="panel saved-defect-history" aria-labelledby="saved-history-title">
+          <div class="panel-heading"><div class="panel-title"><h2 id="saved-history-title">Detection history</h2></div></div>
+          <p class="inspect-status" id="saved-history-status" role="status" hidden></p>
+          <ul id="saved-defect-list" class="saved-defect-list"></ul>
+          <button type="button" class="action" id="saved-defects-more" hidden>Load more</button>
+        </section>
+        <section class="panel" aria-label="Saved defect review">
+          <p class="inspect-status saved-detail-status" id="saved-detail-status" role="status" hidden></p>
+          <div id="saved-defect-detail" hidden>
+            <div class="panel-heading saved-defect-heading">
+              <div class="panel-title">
+                <h2 id="saved-defect-label"></h2>
+                <span class="review-status" id="saved-defect-status"></span>
+              </div>
+              <div class="button-group" aria-label="Review photo layers">
+                <button type="button" id="saved-defect-crop" aria-pressed="false">ROI crop</button>
+                <button type="button" id="saved-defect-mask-toggle" aria-pressed="false">Mask</button>
+              </div>
+            </div>
+            <div class="saved-defect-preview">
+              <svg id="saved-defect-image" class="inspect-boxes" role="img" aria-label="Inspection photo">
+                <image id="saved-defect-source"></image>
+                <image id="saved-defect-mask" filter="url(#inspect-mask-color)" hidden></image>
+                <rect id="saved-defect-box" vector-effect="non-scaling-stroke"></rect>
+              </svg>
+            </div>
+            <div class="saved-defect-review">
+              <span class="record-id" id="saved-defect-id"></span>
+              <dl class="review-facts">
+                <div><dt>Model confidence</dt><dd id="saved-defect-confidence"></dd></div>
+                <div><dt>Segmentation</dt><dd id="saved-defect-segmentation"></dd></div>
+                <div><dt>Model preset</dt><dd id="saved-defect-preset"></dd></div>
+                <div><dt>Processed image</dt><dd id="saved-defect-image-size"></dd></div>
+              </dl>
+              <form id="saved-review-form">
+                <fieldset class="saved-review-fields">
+                  <legend class="sr-only">Defect review</legend>
+                  <label for="saved-review-status">Review status
+                    <select id="saved-review-status" name="status">
+                      <option value="pending">Pending review</option>
+                      <option value="confirmed">Confirmed</option>
+                      <option value="rejected">Rejected</option>
+                    </select>
+                  </label>
+                  <label for="saved-review-note">Review note (optional)
+                    <textarea id="saved-review-note" name="note" maxlength="1000" rows="3"></textarea>
+                  </label>
+                  <button type="submit" class="action primary-action">Save review</button>
+                </fieldset>
+              </form>
+              <p id="saved-review-message" class="review-note" role="status" hidden></p>
+            </div>
+          </div>
         </section>
       </div>
     </section>

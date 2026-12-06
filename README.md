@@ -44,6 +44,8 @@ See the [data module](src/structural_defect_detection/data/README.md) for datase
 
 ## Serve the inspection console
 
+To run the models in Docker with a Raspberry Pi 3 CPU profile and serve the web console on the host, use the [local Pi 3 deployment](deploy/README.md). The deployment stores detections and reviews in SQLite.
+
 Install the backend requirements and place trained checkpoints at the paths configured in `backend/config.yaml`. Point `SDD_BACKEND_CONFIG` to a different YAML file to use another deployment configuration.
 
 ```bash
