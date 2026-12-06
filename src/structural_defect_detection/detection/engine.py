@@ -9,11 +9,11 @@ from pathlib import Path
 
 import torch
 import yaml
-from filelock import FileLock
 from pycocotools.cocoeval import COCOeval
 
 from ..config import _convert
 from ..engine import CheckpointManager
+from ..runtime import device_lock
 from ..utils import file_hash, resolve_device, runtime_metadata, seed_everything, write_json
 from .config import DetectionConfig
 from .data import detection_loader, validate_prepared
@@ -120,16 +120,10 @@ def load_checkpoint(path, cfg, device):
 
 
 def train(cfg, run_id, resume=None, dry_run=False):
+    """Train, resume, or check a detector under its workspace device lock."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", run_id):
         raise ValueError("run-id must be a simple directory name")
-    locks = Path(".cache/device-locks")
-    locks.mkdir(parents=True, exist_ok=True)
-    lock = (
-        FileLock(str(locks / f"cuda-{cfg.runtime.device.partition(':')[2] or '0'}.lock"), timeout=0)
-        if cfg.runtime.device.startswith("cuda")
-        else nullcontext()
-    )
-    with lock:
+    with device_lock(cfg.runtime.device):
         return _train(cfg, run_id, resume, dry_run)
 
 

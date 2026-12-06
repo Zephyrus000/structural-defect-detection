@@ -7,10 +7,7 @@
   <meta name="theme-color" content="#10141d">
   <title>AeroInspect — Drone inspection</title>
   <link rel="stylesheet" href="styles.css">
-  <script src="review-store.js" defer></script>
-  <script src="scan-view.js" defer></script>
-  <script src="app.js" defer></script>
-  <script src="photo-inspection.js" defer></script>
+  <script type="module" src="main.js"></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -176,7 +173,7 @@
 
     <section id="inspect-screen" aria-labelledby="inspect-title" hidden>
       <div class="screen-heading"><h1 id="inspect-title" tabindex="-1">Inspect media</h1></div>
-      <form class="panel inspect-form" id="inspect-form" action="/api/v1/inspect" method="post" enctype="multipart/form-data">
+      <form class="panel inspect-form" id="inspect-form" action="/api/v1/inspect" data-max-frames="60" data-max-frame-edge="1920" method="post" enctype="multipart/form-data">
         <label for="inspect-image">Photo or video (JPEG, PNG, MP4, WebM)<input id="inspect-image" name="image" type="file" accept="image/jpeg,image/png,video/mp4,video/webm,.jpg,.jpeg,.png,.mp4,.webm" required></label>
         <label for="inspect-preset">Model preset
           <select id="inspect-preset" name="preset">

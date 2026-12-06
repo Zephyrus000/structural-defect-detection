@@ -9,6 +9,7 @@ on:
       - 'dvc.yaml'
       - 'params.yaml'
       - 'scripts/mlops/**'
+      - 'src/structural_defect_detection/**'
       - '.github/workflows/retrain-on-push.yml'
   schedule:
     - cron: '0 */12 * * *'

@@ -4,14 +4,12 @@ import json
 import re
 import time
 import traceback
-from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import torch
 import yaml
-from filelock import FileLock
 from PIL import Image
 
 from .config import ExperimentConfig
@@ -20,6 +18,7 @@ from .data.probe import RealDataSampler
 from .inference import PredictionWriter
 from .losses import CompositeLoss
 from .models import build_model
+from .runtime import device_lock
 from .utils import resolve_device, runtime_metadata, seed_everything, write_json
 
 
@@ -114,13 +113,7 @@ class DryRunRunner:
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", run_id):
             raise ValueError("Invalid dry-run ID")
         output = Path(cfg.output.root) / "dry-runs" / run_id
-        lock = nullcontext()
-        if cfg.runtime.device.startswith("cuda"):
-            locks = Path.cwd() / ".cache" / "device-locks"
-            locks.mkdir(parents=True, exist_ok=True)
-            index = cfg.runtime.device.partition(":")[2] or "0"
-            lock = FileLock(str(locks / f"cuda-{index}.lock"), timeout=0)
-        with lock:
+        with device_lock(cfg.runtime.device):
             output.mkdir(parents=True, exist_ok=False)
             report = {
                 "kind": "real_data_dry_run",

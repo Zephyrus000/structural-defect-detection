@@ -1,9 +1,11 @@
-(function () {
-  'use strict';
+/** Bind image submission and browser-side video sampling to an inspection form. */
+export function mountPhotoInspection(form, {
+  maxFrames = Number(form.dataset.maxFrames ?? 60),
+  maxFrameEdge = Number(form.dataset.maxFrameEdge ?? 1920),
+} = {}) {
 
   const byId = id => document.getElementById(id);
   const svg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
-  const form = byId('inspect-form');
   const input = byId('inspect-image');
   const submit = form.querySelector('button[type="submit"]');
   const cancel = byId('inspect-cancel');
@@ -21,8 +23,6 @@
   const detections = byId('inspect-detections');
   const labels = {crack: 'Crack', spalling: 'Spalling', moisture: 'Moisture'};
   const frames = [];
-  const maxFrames = 60;
-  const maxFrameEdge = 1920;
   let activeRequest;
   let videoUrl;
   let selectedFrame;
@@ -288,4 +288,4 @@
       toggle.setAttribute('aria-pressed', !layer.hidden);
     });
   }
-}());
+}

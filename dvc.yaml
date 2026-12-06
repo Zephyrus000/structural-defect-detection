@@ -2,6 +2,10 @@ stages:
   prepare_data:
     cmd: python scripts/mlops/preprocess_new_data.py
     deps:
+      - src/structural_defect_detection/mlops/workspace.py
+      - src/structural_defect_detection/mlops/preprocess_new_data.py
+      - src/structural_defect_detection/workflows/prepare_cif.py
+      - src/structural_defect_detection/data/manifest.py
       - scripts/mlops/preprocess_new_data.py
       - .github/scripts/prepare_cif.py
     params:
@@ -17,6 +21,15 @@ stages:
   train:
     cmd: python scripts/mlops/train.py
     deps:
+      - src/structural_defect_detection/mlops/workspace.py
+      - src/structural_defect_detection/mlops/train.py
+      - src/structural_defect_detection/config.py
+      - src/structural_defect_detection/engine.py
+      - src/structural_defect_detection/evaluation.py
+      - src/structural_defect_detection/experiments
+      - src/structural_defect_detection/data
+      - src/structural_defect_detection/models
+      - src/structural_defect_detection/losses
       - scripts/mlops/train.py
       - model.py
       - configs/experiments/studio7_smoke.yaml
@@ -39,6 +52,8 @@ stages:
   evaluate:
     cmd: python scripts/mlops/evaluate.py
     deps:
+      - src/structural_defect_detection/mlops/workspace.py
+      - src/structural_defect_detection/mlops/evaluate.py
       - scripts/mlops/evaluate.py
       - artifacts/models/best.pt
       - artifacts/metrics/training_history.json
@@ -53,6 +68,8 @@ stages:
   monitor:
     cmd: python scripts/mlops/monitor.py
     deps:
+      - src/structural_defect_detection/mlops/workspace.py
+      - src/structural_defect_detection/mlops/monitor.py
       - scripts/mlops/monitor.py
       - data/processed
       - artifacts/data/current_stats.json

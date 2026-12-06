@@ -1,3 +1,5 @@
+"""Measure model latency and memory on a bounded real inspection sample."""
+
 import time
 
 import numpy as np

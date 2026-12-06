@@ -11,8 +11,8 @@ from ..config import (
     OutputConfig,
     RuntimeConfig,
     _convert,
+    apply_overrides,
     merge,
-    set_value,
     stable_hash,
 )
 
@@ -77,6 +77,7 @@ class DetectionConfig:
 
 
 def load_config(path, machine=None, overrides=()):
+    """Load and validate inherited YAML for a CUBIT-Det experiment."""
     value = merge(asdict(DetectionConfig()), ConfigLoader._read(Path(path)))
     if machine:
         settings = yaml.safe_load(Path(machine).read_text(encoding="utf-8"))
@@ -88,11 +89,7 @@ def load_config(path, machine=None, overrides=()):
         value = merge(value, settings)
         if "cubit-det" in roots:
             value["data"]["root"] = roots["cubit-det"]
-    for entry in overrides or ():
-        key, separator, text = entry.partition("=")
-        if not separator:
-            raise ValueError("Overrides require dotted.key=value")
-        set_value(value, key, yaml.safe_load(text))
+    apply_overrides(value, overrides)
     cfg = _convert(DetectionConfig, value, "detection")
     m, t, r = cfg.model, cfg.training, cfg.runtime
     if not cfg.data.classes or len(set(cfg.data.classes)) != len(cfg.data.classes):

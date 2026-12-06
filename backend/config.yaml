@@ -5,9 +5,19 @@ max_upload_mb: 25      # larger uploads get HTTP 413
 results_kept: 32       # recent results kept in memory for the image / mask URLs
 cors_origins: ["*"]    # restrict to the webapp origin when deploying
 
+roi:
+  size: 512
+  batch: 8
+  margin: 0.15
+  minimum_margin: 16
+
 detector:              # YOLO11n-det fine-tuned on CUBIT-Det at imgsz=960
   name: yolo11n-det-cubit-960
   weights: models/detector/best.pt
+  options:
+    conf: 0.25
+    iou: 0.70
+    max_det: 300
 
 segmenters:
   yolo:                # demo_960_quality and demo_fhd_quality

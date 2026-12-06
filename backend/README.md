@@ -1,57 +1,38 @@
-# Backend inference
+# Inspection backend
 
-Triển khai `handoff.md`: nhận một ảnh, trả bbox, loại, confidence của từng khuyết tật và mask vết nứt.
+FastAPI serves the UAV console and runs a detector followed by a crack segmenter on the detected ROIs. Install the Python package and backend dependencies from the repository root.
 
-## Cài đặt
-
-```powershell
-pip install -r requirements.txt            # torch, numpy, Pillow, PyYAML của repo
-pip install -r backend/requirements.txt    # ultralytics, opencv, fastapi, uvicorn
-pip install -e .                           # chỉ cần cho preset demo_960_fast (CNN)
+```bash
+python -m pip install -e . -r backend/requirements.txt
+python -m uvicorn inspect_api.app:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-## Checkpoint
+## Configuration and checkpoints
 
-Chép các file người phụ trách model bàn giao vào `backend/models/` (thư mục này bị git bỏ qua):
+Edit [config.yaml](config.yaml) or set `SDD_BACKEND_CONFIG` to the path of another YAML file. Weight paths are relative to that file. The default locations are under the ignored `backend/models/` directory.
 
-| File trong `backend/models/` | Nguồn trong handoff |
-|---|---|
-| `detector/best.pt` | `.cache/cubit-det-yolo11n-960-bf16/weights/best.pt` |
-| `yolo-seg/best.pt` | `.cache/cubit-yolo11n-teacher/runs/yolo11n-seg-cubit-native-lowres-61-100/weights/best.pt` |
-| `cnn/best.pt` | `.cache/runs_3060/cubit-student-multi-teacher-20261202-190803/checkpoints/best.pt` |
-| `cnn/resolved.yaml` | `.cache/runs_3060/cubit-student-multi-teacher-20261202-190803/resolved.yaml` |
+| Component | Default files |
+| --- | --- |
+| Three-class YOLO detector | `detector/best.pt` |
+| YOLO crack segmenter | `yolo-seg/best.pt` |
+| CNN crack segmenter | `cnn/best.pt` and `cnn/resolved.yaml` |
 
-Đổi đường dẫn, GPU (`device`), giới hạn upload và CORS trong `backend/config.yaml`. Đặt biến `SDD_BACKEND_CONFIG` để dùng file cấu hình khác.
+Set the GPU index or `cpu` in `device`. Configure upload size, retained results, CORS, ROI geometry and batch size in the same YAML. Match the ROI size to the segmenter checkpoint. `detector.options` allows Ultralytics settings such as confidence, IoU, and maximum detections.
 
-## Chạy
+## API
 
-```powershell
-uvicorn inspect_api.app:app --app-dir backend --host 0.0.0.0 --port 8000
+| Route | Behavior |
+| --- | --- |
+| `GET /api/v1/health` | Returns readiness for each preset and model loading errors |
+| `POST /api/v1/inspect` | Takes multipart `image` (JPEG or PNG) and optional `preset` |
+| `GET /api/v1/results/{id}/image` | Returns the EXIF-corrected input image |
+| `GET /api/v1/results/{id}/crack-mask.png` | Returns the 8-bit mask with 0 for background and 255 for crack |
+
+The presets are `demo_960_quality` (default, YOLO), `demo_960_fast` (CNN), and `demo_fhd_quality` (YOLO). A preset returns HTTP 503 until its models load. Images and masks expire when the in-memory result store evicts them or the server restarts.
+
+```bash
+curl -F "image=@inspection.jpg" -F "preset=demo_960_quality" http://127.0.0.1:8000/api/v1/inspect
+python -m pytest backend/tests
 ```
 
-Server nạp model và chạy làm nóng một lần khi khởi động. Kiểm tra `GET /api/v1/health`: `ready: true` là sẵn sàng. Nếu thiếu checkpoint hoặc thư viện, server vẫn chạy, trả `503` và ghi lý do trong `errors`.
-
-Mở [Inspect media](http://localhost:8000/uav/#inspect) để chọn ảnh JPEG/PNG hoặc video MP4/WebM, chọn preset và xem bbox cùng lớp phủ vết nứt. FastAPI phục vụ webapp và API trên cùng địa chỉ. Các tab Live inspection và Building analysis dùng dữ liệu mô phỏng UAV.
-
-Video phát trong trình duyệt. Khi chạy kiểm tra, trình duyệt gửi một khung JPEG mỗi giây qua API ảnh. Với clip dài hơn 60 giây, web lấy tối đa 60 khung cách đều. Khung lớn được thu nhỏ theo tỷ lệ để cạnh dài tối đa 1920 px. Chọn một mục trong **Inspected frame** để tua video đến mốc đó và xem kết quả trên khung tĩnh tương ứng.
-
-```powershell
-curl.exe -F "image=@anh.jpg" -F "preset=demo_960_quality" http://localhost:8000/api/v1/inspect
-```
-
-| Endpoint | Mô tả |
-|---|---|
-| `POST /api/v1/inspect` | `image` (JPEG/PNG), `preset` tùy chọn: `demo_960_quality` (mặc định), `demo_960_fast`, `demo_fhd_quality` |
-| `GET /api/v1/health` | Trạng thái model theo từng preset |
-| `GET /api/v1/results/{id}/image` | Ảnh đã chỉnh EXIF mà detector nhận |
-| `GET /api/v1/results/{id}/crack-mask.png` | Mask 8-bit, 0 nền, 255 vết nứt |
-
-Response và mã lỗi (`413`, `415`, `422`, `503`) theo đúng mục "Hợp đồng API" trong handoff. Kết quả gần nhất (`results_kept`) giữ trong bộ nhớ, nên URL ảnh và mask hết hạn khi có nhiều request mới hoặc server khởi động lại.
-
-## Test
-
-```powershell
-pytest backend/tests
-```
-
-Test dùng detector và segmenter giả nên không cần checkpoint. Chúng kiểm tra cách pad ROI, letterbox, ghép mask, chia batch 8 ROI, xoay EXIF và các mã lỗi của API.
+Open [Inspect media](http://127.0.0.1:8000/uav/#inspect) for photo or video inspection, or see the [API package](inspect_api/README.md) for its module contracts.

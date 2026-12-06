@@ -1,7 +1,22 @@
+<#
+.SYNOPSIS
+Select ROI teachers, build their cache, and start multi-teacher distillation.
+#>
+param(
+    [string]$Job = '.cache/cubit_seg_roi_512',
+    [string]$YoloRun = 'yolo11n_seg_cubit_roi_512_e100',
+    [string]$HybridRun = 'hybrid_roi_efficient_512_e100',
+    [string]$BaseConfig = 'configs/experiments/cubit_cnn_depthwise_roi_multi_teacher_kd.yaml',
+    [string]$StudentRunId = 'cnn_depthwise_roi_multi_teacher',
+    [string]$Device = 'cuda:0',
+    [int]$Epochs = 100,
+    [int]$Batch = 8,
+    [string]$Python = '.venv/Scripts/python.exe'
+)
+
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Join-Path $PSScriptRoot '..')
 
-$job = '.cache/cubit_seg_roi_512'
 $queue = Get-Content -Raw -LiteralPath "$job/logs/hybrid_queue.json" | ConvertFrom-Json
 $hybrid = Get-Process -Id $queue.pid -ErrorAction SilentlyContinue
 if ($null -ne $hybrid) {
@@ -12,15 +27,14 @@ if ($null -ne $hybrid) {
     }
 }
 
-$python = '.\.venv\Scripts\python.exe'
-& $python -u scripts/select_cubit_roi_teachers.py
+& $Python -u scripts/select_cubit_roi_teachers.py --job $Job --epochs $Epochs --device $Device --yolo-run $YoloRun --hybrid-run $HybridRun --base-config $BaseConfig
 if ($LASTEXITCODE -ne 0) { throw 'Teacher selection failed.' }
 
 $config = "$job/selected_multi_teacher_roi.yaml"
 $cacheIndex = & $python -c "from pathlib import Path; from structural_defect_detection.config import ConfigLoader; import sys; print(Path(ConfigLoader.load(sys.argv[1]).training.distillation.yolo.cache_dir) / 'index.json')" $config
 if ($LASTEXITCODE -ne 0) { throw 'Selected KD config could not be loaded.' }
 if (-not (Test-Path -LiteralPath $cacheIndex -PathType Leaf)) {
-    & $python -u scripts/cache_yolo_teacher.py --config $config --device 0 --batch 8
+    & $Python -u scripts/cache_yolo_teacher.py --config $config --device $Device --batch $Batch
     if ($LASTEXITCODE -ne 0) { throw 'YOLO ROI cache generation failed.' }
 }
 
@@ -29,5 +43,5 @@ $hybridHash = (Get-FileHash -LiteralPath $selected.selected.hybrid.checkpoint -A
 if ($hybridHash -ne $selected.selected.hybrid.sha256) { throw 'Selected Hybrid weights changed before KD.' }
 
 Write-Output 'Both teachers selected. Starting multi-teacher KD.'
-& .\.venv\Scripts\sdd.exe train --config $config --run-id cnn_depthwise_roi_multi_teacher
+& $Python -m structural_defect_detection train --config $config --run-id $StudentRunId
 exit $LASTEXITCODE

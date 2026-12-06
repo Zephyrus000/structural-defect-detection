@@ -9,7 +9,6 @@ from pathlib import Path
 
 import torch
 import yaml
-from filelock import FileLock
 
 from ..config import ExperimentConfig
 from ..data import DataModule
@@ -17,6 +16,7 @@ from ..data.yolo_cache import verify_yolo_cache
 from ..engine import CheckpointManager, Trainer
 from ..evaluation import Evaluator
 from ..models import build_model
+from ..runtime import device_lock
 from ..utils import file_hash, resolve_device, runtime_metadata, seed_everything, write_json
 
 
@@ -51,15 +51,9 @@ class ExperimentRunner:
         retry: bool = False,
         plan_id: str | None = None,
     ) -> dict:
-        if self.config.runtime.device.startswith("cuda"):
-            # Cross-process protection for runs launched from the same checkout,
-            # even when their output roots differ. OS locks release on process exit.
-            locks = Path.cwd() / ".cache" / "device-locks"
-            locks.mkdir(parents=True, exist_ok=True)
-            device_index = self.config.runtime.device.partition(":")[2] or "0"
-            with FileLock(str(locks / f"cuda-{device_index}.lock"), timeout=0):
-                return self._run(run_id, resume, retry, plan_id)
-        return self._run(run_id, resume, retry, plan_id)
+        """Run an experiment with exclusive access to its configured CUDA device."""
+        with device_lock(self.config.runtime.device):
+            return self._run(run_id, resume, retry, plan_id)
 
     def _run(
         self,

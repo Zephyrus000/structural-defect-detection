@@ -1,3 +1,5 @@
+"""Combine masked segmentation losses with optional topology supervision."""
+
 import time
 from dataclasses import dataclass
 

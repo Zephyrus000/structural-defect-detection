@@ -1,4 +1,4 @@
-"""HTTP API from handoff.md.
+"""Serve the inspection API and UAV console with FastAPI.
 
 POST /api/v1/inspect            multipart: image (JPEG/PNG), preset (optional)
 GET  /api/v1/health             model readiness
@@ -17,7 +17,7 @@ import uuid
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import pipeline
-from .pipeline import DEFAULT_PRESET, PRESETS, ROI_SIZE, InputError
+from .pipeline import DEFAULT_GEOMETRY, DEFAULT_PRESET, PRESETS, InputError, InspectionGeometry
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "config.yaml"
 
@@ -53,7 +53,7 @@ class ResultStore:
             return self.items.get(request_id)
 
 
-def create_app(config: Optional[dict] = None, load: Optional[Callable] = None) -> FastAPI:
+def create_app(config: dict | None = None, load: Callable | None = None) -> FastAPI:
     """`config` defaults to the YAML file; `load(config) -> Service` defaults to models.load_service
     (tests pass fakes)."""
     if config is None:
@@ -62,6 +62,7 @@ def create_app(config: Optional[dict] = None, load: Optional[Callable] = None) -
     if load is None:
         from .models import load_service as load
     limit = int(float(config.get("max_upload_mb", 25)) * 1024 * 1024)
+    geometry = InspectionGeometry.from_config(config)
     state = {"service": None, "store": ResultStore(int(config.get("results_kept", 32)))}
 
     @asynccontextmanager
@@ -90,7 +91,7 @@ def create_app(config: Optional[dict] = None, load: Optional[Callable] = None) -
         return JSONResponse(body, status_code=200 if ready else 503)
 
     @app.post("/api/v1/inspect")
-    async def inspect(image: UploadFile = File(...), preset: Optional[str] = Form(None)):
+    async def inspect(image: UploadFile = File(...), preset: str | None = Form(None)):
         preset_name = preset or DEFAULT_PRESET
         if preset_name not in PRESETS:
             return error(422, "invalid_preset", f"Preset không hợp lệ: {preset_name}")
@@ -101,7 +102,9 @@ def create_app(config: Optional[dict] = None, load: Optional[Callable] = None) -
         if len(data) > limit:
             return error(413, "payload_too_large", f"Ảnh vượt giới hạn {limit // (1024 * 1024)} MB")
         try:
-            return await run_in_threadpool(run_inspection, service, state["store"], data, PRESETS[preset_name])
+            return await run_in_threadpool(
+                run_inspection, service, state["store"], data, PRESETS[preset_name], geometry
+            )
         except InputError as problem:
             return error(problem.status, problem.code, problem.message)
 
@@ -119,19 +122,28 @@ def create_app(config: Optional[dict] = None, load: Optional[Callable] = None) -
             return error(404, "not_found", "Không có mask cho kết quả này")
         return Response(entry["mask"], media_type="image/png")
 
-    web_directory = Path(__file__).resolve().parents[2] / "web" / "uav"
+    web_directory = config.get("web_directory")
+    if web_directory is None:
+        web_directory = Path(__file__).resolve().parents[2] / "web" / "uav"
+    else:
+        web_directory = Path(config.get("_base", Path.cwd())) / web_directory
     if web_directory.is_dir():
         app.mount("/uav", StaticFiles(directory=web_directory, html=True), name="uav")
 
     return app
 
 
-def run_inspection(service, store: ResultStore, data: bytes, preset) -> dict:
+def run_inspection(
+    service, store: ResultStore, data: bytes, preset, geometry: InspectionGeometry = DEFAULT_GEOMETRY,
+) -> dict:
+    """Run models under the service lock and publish result images under one request ID."""
     started = time.perf_counter()
     rgb, kind = pipeline.decode_image(data)
     decoded = time.perf_counter()
     with service.lock:
-        result = pipeline.inspect(rgb, preset, service.detector, service.segmenters[preset.segmenter])
+        result = pipeline.inspect(
+            rgb, preset, service.detector, service.segmenters[preset.segmenter], geometry
+        )
     encode_start = time.perf_counter()
     image_bytes, image_type = pipeline.encode_image(rgb, kind)
     mask_bytes = None if result.crack_mask is None else pipeline.encode_mask(result.crack_mask)
@@ -147,7 +159,7 @@ def run_inspection(service, store: ResultStore, data: bytes, preset) -> dict:
         "preset": preset.name,
         "image": {"url": f"/api/v1/results/{request_id}/image", **size},
         "models": {"detector": service.detector_name, "detector_input_hw": list(preset.detector_hw),
-                   "segmenter": service.segmenter_names[preset.segmenter], "roi_input_hw": [ROI_SIZE, ROI_SIZE]},
+                   "segmenter": service.segmenter_names[preset.segmenter], "roi_input_hw": [geometry.roi_size, geometry.roi_size]},
         "has_detections": bool(result.detections),
         "detections": result.detections,
         "crack_mask": None if mask_bytes is None else {"url": f"/api/v1/results/{request_id}/crack-mask.png", **size},

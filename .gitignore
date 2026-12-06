@@ -222,6 +222,7 @@ __marimo__/
 docs/
 .gitnexus/
 data/
+!/src/structural_defect_detection/data/
 .claude/
 artifacts/models/
 backend/models/

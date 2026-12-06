@@ -1,4 +1,4 @@
-"""Inference pipeline from handoff.md: decode -> detect -> crack ROIs -> letterbox -> segment -> stitch.
+"""Decode images, detect defects, and stitch crack ROI predictions into a full-frame mask.
 
 Everything here is model-agnostic: a detector and a segmenter are plain callables (see models.py),
 so the geometry can be tested without checkpoints. All coordinates are pixels of the EXIF-corrected
@@ -7,7 +7,6 @@ original image, which is the only coordinate system of the API.
 from __future__ import annotations
 
 import io
-import math
 import time
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence
@@ -16,9 +15,23 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
-ROI_SIZE = 512          # segmenter input, H = W
+from structural_defect_detection.roi import (
+    DEFAULT_ROI_SIZE as ROI_SIZE,
+)
+from structural_defect_detection.roi import (
+    CropPolicy,
+)
+from structural_defect_detection.roi import (
+    Letterbox as Letterbox,
+)
+from structural_defect_detection.roi import (
+    letterbox as letterbox,
+)
+from structural_defect_detection.roi import (
+    restore as restore,
+)
+
 ROI_BATCH = 8           # max ROIs per segmenter call
-PAD_VALUE = 114         # letterbox fill
 CRACK = 0
 CLASS_LABELS = {0: "crack", 1: "spalling", 2: "moisture"}
 
@@ -91,40 +104,43 @@ def clean_boxes(xyxy, confidence, class_id, width: int, height: int) -> list:
     return boxes
 
 
+DEFAULT_CROP_POLICY = CropPolicy()
+
+
 def crop_bounds(bbox, width: int, height: int) -> tuple:
-    """Step 3: padded crop around a crack box as ints (left, top, right, bottom), half-open."""
-    x0, y0, x1, y1 = bbox
-    dx, dy = max(16.0, 0.15 * (x1 - x0)), max(16.0, 0.15 * (y1 - y0))
-    left, top = math.floor(x0 - dx), math.floor(y0 - dy)
-    right, bottom = math.ceil(x1 + dx), math.ceil(y1 + dy)
-    return max(0, left), max(0, top), min(width, right), min(height, bottom)
+    """Return a padded crack crop in original-image coordinates."""
+    return DEFAULT_CROP_POLICY.bounds(bbox, width, height)
 
 
 @dataclass(frozen=True)
-class Letterbox:
-    pad_left: int
-    pad_top: int
-    resized_width: int
-    resized_height: int
+class InspectionGeometry:
+    """Configure ROI batch size, model input size, and detection box padding."""
+
+    roi_size: int = ROI_SIZE
+    roi_batch: int = ROI_BATCH
+    crop: CropPolicy = DEFAULT_CROP_POLICY
+
+    def __post_init__(self):
+        if self.roi_size <= 0 or self.roi_batch <= 0:
+            raise ValueError("ROI size and batch size must be positive")
+        if self.crop.margin < 0 or self.crop.minimum_margin < 0:
+            raise ValueError("ROI padding cannot be negative")
+
+    @classmethod
+    def from_config(cls, config: dict) -> "InspectionGeometry":
+        """Read optional ROI settings from the backend configuration."""
+        roi = config.get("roi", {})
+        return cls(
+            roi_size=roi.get("size", ROI_SIZE),
+            roi_batch=roi.get("batch", ROI_BATCH),
+            crop=CropPolicy(
+                roi.get("margin", DEFAULT_CROP_POLICY.margin),
+                roi.get("minimum_margin", DEFAULT_CROP_POLICY.minimum_margin),
+            ),
+        )
 
 
-def letterbox(crop: np.ndarray, size: int = ROI_SIZE) -> tuple:
-    """Step 4: fit a crop into a size x size canvas filled with 114, keeping the aspect ratio."""
-    h, w = crop.shape[:2]
-    gain = size / max(w, h)
-    rw, rh = max(1, round(w * gain)), max(1, round(h * gain))
-    resized = cv2.resize(crop, (rw, rh), interpolation=cv2.INTER_AREA if gain < 1 else cv2.INTER_LINEAR)
-    canvas = np.full((size, size, 3), PAD_VALUE, np.uint8)
-    pad_left, pad_top = (size - rw) // 2, (size - rh) // 2
-    canvas[pad_top:pad_top + rh, pad_left:pad_left + rw] = resized
-    return canvas, Letterbox(pad_left, pad_top, rw, rh)
-
-
-def restore(roi_map: np.ndarray, box: Letterbox, crop_width: int, crop_height: int) -> np.ndarray:
-    """Step 6: drop the letterbox padding and resize an ROI map back to the crop size."""
-    inner = np.asarray(roi_map, np.float32)[box.pad_top:box.pad_top + box.resized_height,
-                                            box.pad_left:box.pad_left + box.resized_width]
-    return cv2.resize(inner, (crop_width, crop_height), interpolation=cv2.INTER_LINEAR)
+DEFAULT_GEOMETRY = InspectionGeometry()
 
 
 @dataclass
@@ -136,7 +152,10 @@ class Inspection:
     timing_ms: dict
 
 
-def inspect(rgb: np.ndarray, preset: Preset, detector: Detector, segmenter: Segmenter) -> Inspection:
+def inspect(
+    rgb: np.ndarray, preset: Preset, detector: Detector, segmenter: Segmenter,
+    geometry: InspectionGeometry = DEFAULT_GEOMETRY,
+) -> Inspection:
     """Steps 2-7 on a decoded image. `rgb` is the EXIF-corrected original."""
     height, width = rgb.shape[:2]
     started = time.perf_counter()
@@ -150,14 +169,14 @@ def inspect(rgb: np.ndarray, preset: Preset, detector: Detector, segmenter: Segm
         det["crop_xyxy"], det["mask_status"] = None, "box_only"
         if det["class_id"] != CRACK:
             continue
-        left, top, right, bottom = crop_bounds(det["bbox_xyxy"], width, height)
+        left, top, right, bottom = geometry.crop.bounds(det["bbox_xyxy"], width, height)
         det["crop_xyxy"] = [left, top, right, bottom]
-        canvas, meta = letterbox(rgb[top:bottom, left:right])
+        canvas, meta = letterbox(rgb[top:bottom, left:right], geometry.roi_size)
         rois.append((index, (left, top, right, bottom), meta, canvas))
 
     mask = np.zeros((height, width), bool) if rois else None
-    for start in range(0, len(rois), ROI_BATCH):          # step 5: batches of <= 8, order kept
-        chunk = rois[start:start + ROI_BATCH]
+    for start in range(0, len(rois), geometry.roi_batch):
+        chunk = rois[start:start + geometry.roi_batch]
         maps = segmenter(np.stack([canvas for *_, canvas in chunk]))
         if len(maps) != len(chunk):
             raise RuntimeError(f"segmenter returned {len(maps)} maps for {len(chunk)} ROIs")

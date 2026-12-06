@@ -63,6 +63,27 @@ def test_fast_preset_with_empty_mask(client):
     assert body["crack_mask"] is None and body["detections"][0]["mask_status"] == "empty"
 
 
+def test_configured_roi_geometry_reaches_the_segmenter(fake_service):
+    fake_service.detector.classes = (0, 0)
+    segmenter = fake_service.segmenters["yolo"]
+    shapes = []
+
+    def segment(batch):
+        shapes.append(batch.shape)
+        return segmenter(batch)
+
+    fake_service.segmenters["yolo"] = segment
+    config = CONFIG | {"roi": {"size": 128, "batch": 1, "margin": 0, "minimum_margin": 4}}
+    with TestClient(create_app(config, load=lambda _cfg: fake_service)) as client:
+        response = post(client, jpeg())
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["models"]["roi_input_hw"] == [128, 128]
+    assert result["detections"][0]["crop_xyxy"] == [96, 76, 224, 204]
+    assert shapes == [(1, 128, 128, 3), (1, 128, 128, 3)]
+
+
 def test_no_detections_is_200(fake_service, client):
     fake_service.detector.boxes, fake_service.detector.classes, fake_service.detector.scores = (), (), ()
     body = post(client, jpeg()).json()

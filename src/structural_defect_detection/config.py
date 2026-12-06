@@ -238,6 +238,15 @@ def set_value(data: dict, dotted: str, value: Any) -> None:
     node[parts[-1]] = value
 
 
+def apply_overrides(value: dict, overrides) -> None:
+    """Apply CLI overrides to a configuration mapping before type validation."""
+    for entry in overrides or ():
+        key, separator, raw = entry.partition("=")
+        if not separator:
+            raise ValueError("Overrides require dotted.key=value")
+        set_value(value, key, yaml.safe_load(raw))
+
+
 def _convert(kind: Any, value: Any, path: str) -> Any:
     origin, args = get_origin(kind), get_args(kind)
     if origin is types.UnionType:
@@ -430,8 +439,11 @@ def validate(cfg: ExperimentConfig) -> ExperimentConfig:
 
 
 class ConfigLoader:
+    """Resolve inherited YAML, machine settings, and CLI overrides into typed settings."""
+
     @staticmethod
     def from_dict(value: dict) -> ExperimentConfig:
+        """Convert and validate a mapping of resolved experiment settings."""
         return validate(_convert(ExperimentConfig, value, "config"))
 
     @classmethod
@@ -468,12 +480,9 @@ class ConfigLoader:
     def load(
         cls, path: str | Path, machine: str | Path | None = None, overrides: list[str] | None = None
     ) -> ExperimentConfig:
+        """Load base YAML, apply machine settings and overrides, and validate the result."""
         value = merge(ExperimentConfig().to_dict(), cls._read(Path(path)))
         if machine:
             value = cls.machine(value, machine)
-        for entry in overrides or []:
-            if "=" not in entry:
-                raise ValueError("Overrides require dotted.key=value")
-            key, raw = entry.split("=", 1)
-            set_value(value, key, yaml.safe_load(raw))
+        apply_overrides(value, overrides)
         return cls.from_dict(value)

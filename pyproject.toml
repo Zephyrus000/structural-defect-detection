@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "structural-defect-detection"
 version = "0.1.0"
-description = "Reproducible CNN-Swin semantic segmentation with persistent homology"
+description = "Structural defect detection, segmentation, and experiment workflows"
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = [
@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "ruff>=0.17.1,<1"]
+research = ["matplotlib", "gdown", "pyarrow", "shapely", "ultralytics==8.4.225"]
 
 [project.scripts]
 sdd = "structural_defect_detection.cli:main"
