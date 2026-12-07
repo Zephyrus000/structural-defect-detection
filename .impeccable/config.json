@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "web/uav/index.html"
+        ],
+        "createdAt": "2026-12-07T15:00:21.770Z",
+        "reason": "Agent verified in browser: camera-stage is a full-bleed media viewport and its only text, Camera is off, is centered at least 147px from the nearest edge at the measured viewport."
+      }
+    ]
+  }
+}

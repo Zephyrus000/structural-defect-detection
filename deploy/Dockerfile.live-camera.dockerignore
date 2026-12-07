@@ -1,0 +1,10 @@
+**
+!src/structural_defect_detection/
+!src/structural_defect_detection/**
+!backend/inspect_api/
+!backend/inspect_api/**
+!deploy/live-camera.config.yaml
+!web/uav/
+!web/uav/**
+**/__pycache__/
+**/*.pyc

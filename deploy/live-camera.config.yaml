@@ -1,0 +1,11 @@
+device: cpu
+cors_origins: []
+
+detector:
+  name: yolo11n-det-cubit-960
+  weights: models/detector/best.pt
+
+segmenters:
+  yolo:
+    name: yolo11n-seg-cubit-epoch100
+    weights: models/yolo-seg/best.pt

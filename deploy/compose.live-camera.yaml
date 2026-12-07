@@ -1,0 +1,17 @@
+name: sdd-live-camera
+
+services:
+  inference:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.live-camera
+    image: sdd-pi3-yolo-camera:local
+    ports:
+      - "127.0.0.1:${SDD_LIVE_PORT:-8002}:8000"
+    volumes:
+      - type: bind
+        source: ../backend/models
+        target: /app/backend/models
+        read_only: true
+        bind:
+          create_host_path: false

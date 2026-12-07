@@ -1,7 +1,9 @@
 const labelsStore = "defect-labels";
 const detectionsStore = "detections";
+const capturesStore = "camera-captures";
+export const captureLimit = 30;
 
-/** Store demo detections and rejection labels in an IndexedDB database. */
+/** Store inspection records in an IndexedDB database. */
 export function createReviewStore({databaseName = "aeroinspect-reviews", getIndexedDB = () => window.indexedDB} = {}) {
   let connection;
 
@@ -15,13 +17,16 @@ export function createReviewStore({databaseName = "aeroinspect-reviews", getInde
         return;
       }
 
-      const request = indexedDB.open(databaseName, 2);
+      const request = indexedDB.open(databaseName, 3);
       let blocked = false;
 
       request.onupgradeneeded = (event) => {
         const database = request.result;
         if (event.oldVersion < 1) database.createObjectStore(labelsStore, { keyPath: "id" });
         if (event.oldVersion < 2) database.createObjectStore(detectionsStore, { keyPath: "id" });
+        if (event.oldVersion < 3) {
+          database.createObjectStore(capturesStore, { keyPath: "id" }).createIndex("capturedAt", "capturedAt");
+        }
       };
       request.onblocked = () => {
         blocked = true;
@@ -68,6 +73,27 @@ export function createReviewStore({databaseName = "aeroinspect-reviews", getInde
   }
 
   return {
+    saveCapture(capture) {
+      return transact(capturesStore, "readwrite", (store) => {
+        store.put(capture);
+        let count = 0;
+        const request = store.index("capturedAt").openCursor(null, "prev");
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          if (++count > captureLimit) cursor.delete();
+          cursor.continue();
+        };
+      });
+    },
+
+    listCaptures() {
+      return transact(capturesStore, "readonly", (store, setResult) => {
+        const request = store.getAll();
+        request.onsuccess = () => setResult(request.result);
+      });
+    },
+
     async seedDetections(records) {
       if (!Array.isArray(records) || records.some((record) => typeof record?.id !== "string" || !record.id.trim())) {
         throw new TypeError("Each detection must have a defect ID.");

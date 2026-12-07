@@ -1,0 +1,16 @@
+FROM sdd-pi3-yolo:amd64
+
+RUN python -m pip install --user --no-cache-dir \
+    "fastapi>=0.115,<1" "uvicorn>=0.32,<1" "python-multipart>=0.0.20,<1"
+
+WORKDIR /app
+COPY src/structural_defect_detection/ ./src/structural_defect_detection/
+COPY backend/inspect_api/ ./backend/inspect_api/
+COPY deploy/live-camera.config.yaml ./backend/live-camera.yaml
+COPY web/uav/ ./web/uav/
+
+ENV PYTHONPATH=/app/src \
+    SDD_BACKEND_CONFIG=/app/backend/live-camera.yaml
+
+ENTRYPOINT ["python", "-m", "uvicorn"]
+CMD ["inspect_api.app:app", "--app-dir", "/app/backend", "--host", "0.0.0.0", "--port", "8000"]

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#10141d">
-  <title>AeroInspect — Drone inspection</title>
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="main.js"></script>
+  <title>AeroInspect — Live inspection</title>
+  <link rel="stylesheet" href="styles.css?v=webcam-3">
+  <script type="module" src="main.js?v=webcam-3"></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -49,126 +49,57 @@
         <a href="#analysis" data-screen="analysis"><svg class="icon"><use href="#i-cube"/></svg>Building analysis</a>
         <a href="#inspect" data-screen="inspect"><svg class="icon"><use href="#i-image"/></svg>Inspect media</a>
       </nav>
-      <span class="demo-badge" id="simulation-badge"><span class="status-dot"></span>Simulation</span>
     </div>
   </header>
 
   <main id="main" class="workspace">
-    <section id="live-screen" aria-labelledby="live-title">
-      <div class="screen-heading">
-        <div><h1 id="live-title" tabindex="-1">Live inspection</h1><p>North Block <span class="copy-separator">/</span> East elevation</p></div>
-        <div class="flight-id"><svg class="icon"><use href="#i-plane"/></svg><span>Flight <strong>FLT-014</strong></span></div>
-      </div>
-
-      <div class="work-grid live-grid">
-        <section class="panel camera-panel" id="camera-panel" aria-labelledby="camera-title">
-          <div class="panel-heading camera-heading">
-            <div class="panel-title"><svg class="icon"><use href="#i-video"/></svg><h2 id="camera-title">Drone camera</h2><span class="feed-status" id="feed-status"><span class="status-dot"></span><span id="feed-status-text">Live</span></span></div>
+    <section id="live-screen" aria-labelledby="live-title" data-endpoint="/api/v1/inspect">
+      <div class="screen-heading"><h1 id="live-title" tabindex="-1">Live inspection</h1></div>
+      <div class="work-grid">
+        <section class="panel camera-panel" aria-labelledby="camera-title">
+          <div class="panel-heading">
+            <div class="panel-title"><svg class="icon"><use href="#i-video"/></svg><h2 id="camera-title">Computer camera</h2></div>
             <div class="button-group camera-toggles" aria-label="Camera overlays">
-              <button type="button" id="toggle-boxes" aria-pressed="true" title="Toggle bounding boxes"><svg class="icon"><use href="#i-box"/></svg><span>Boxes</span></button>
-              <button type="button" id="toggle-masks" aria-pressed="true" title="Toggle segmentation mask"><svg class="icon"><use href="#i-layers"/></svg><span>Mask</span></button>
+              <button id="toggle-boxes" type="button" aria-controls="camera-result" aria-pressed="true">Boxes</button>
+              <button id="toggle-masks" type="button" aria-controls="camera-result" aria-pressed="true">Mask</button>
             </div>
           </div>
-
           <div class="camera-stage">
-            <div class="camera-scene" id="camera-scene" data-boxes="true" data-masks="true">
-              <img class="camera-image" src="assets/drone-feed.webp" width="1672" height="941" alt="Simulated drone view of a weathered concrete structure with a crack on a front column">
-              <div class="image-shade"></div>
-              <svg class="live-mask" viewBox="0 0 1672 941" preserveAspectRatio="none" aria-hidden="true"><g id="live-mask-shape"></g></svg>
-              <div class="camera-box" id="camera-box"><div class="box-corners"></div><span class="camera-box-label" id="camera-box-label"></span></div>
+            <div id="camera-preview-empty" class="camera-placeholder">
+              <svg class="icon"><use href="#i-video"/></svg><span>Camera is off</span>
             </div>
-            <div class="camera-stats" aria-label="Frame rate and latency"><span><strong>30</strong> FPS</span><span title="Inference latency"><strong>42</strong> ms</span></div>
-            <div class="camera-channel">CAM 01 <span></span> 1080P</div>
-            <div class="camera-time"><span class="status-dot"></span><span id="feed-timer">00:02:14</span></div>
-            <span class="camera-source">EAST ELEVATION</span>
+            <video id="camera-preview" muted playsinline aria-label="Camera preview" hidden></video>
+            <canvas id="camera-result" role="img" aria-label="Latest inspected camera frame" hidden></canvas>
           </div>
-
           <div class="camera-controls">
-            <button type="button" class="icon-button" id="toggle-play" aria-label="Pause simulation" title="Pause simulation"><svg class="icon"><use href="#i-pause"/></svg></button>
-            <span class="camera-control-divider"></span>
-            <span class="camera-control-label">Forward camera</span>
-            <button type="button" class="icon-button fullscreen" id="camera-fullscreen" aria-label="Expand camera" title="Expand camera"><svg class="icon"><use href="#i-maximize"/></svg></button>
+            <button class="action primary-action" id="camera-start" type="button">Start camera</button>
+            <button class="action" id="camera-stop" type="button" disabled>Stop</button>
+            <button class="action" id="camera-save" type="button" disabled>Save capture</button>
+            <span class="camera-rate">Camera FPS <strong id="camera-fps">—</strong></span>
           </div>
-          <dl class="telemetry" aria-label="Simulated flight telemetry">
-            <div><svg class="icon"><use href="#i-altitude"/></svg><div><dt>Altitude</dt><dd>21.4 <span>m</span></dd></div></div>
-            <div><svg class="icon"><use href="#i-gauge"/></svg><div><dt>Ground speed</dt><dd>0.8 <span>m/s</span></dd></div></div>
-            <div><svg class="icon"><use href="#i-compass"/></svg><div><dt>Heading</dt><dd>124<span>°</span></dd></div></div>
-            <div><svg class="icon"><use href="#i-battery"/></svg><div><dt>Battery</dt><dd>76<span>%</span></dd></div></div>
-          </dl>
+          <p id="camera-status" class="camera-status" role="status">Start the camera and allow access when prompted.</p>
         </section>
-
-        <aside class="panel detection-panel" aria-label="Live detection">
-          <section class="prediction" aria-labelledby="prediction-title">
-            <div class="panel-title"><svg class="icon"><use href="#i-focus"/></svg><h2 id="prediction-title">Live prediction</h2></div>
-            <div class="prediction-detail">
-              <div class="prediction-meta"><span class="record-id" id="prediction-id">DF-004</span><span class="detection-signal"><span class="status-dot"></span>Detected</span></div>
-              <h3 id="prediction-type">Tensile crack</h3>
-              <div class="confidence-caption"><span>Model confidence</span><strong id="prediction-confidence">97.8%</strong></div>
-              <div class="confidence-track" id="prediction-meter" role="meter" aria-label="Model confidence" aria-valuemin="0" aria-valuemax="100" aria-valuenow="97.8"><span></span></div>
-            </div>
-            <a class="action primary-action" id="open-current-review" href="#analysis/DF-004">Review on 3D scan <svg class="icon"><use href="#i-arrow"/></svg></a>
-          </section>
-          <section class="history" aria-labelledby="history-title">
-            <div class="panel-title history-heading"><svg class="icon"><use href="#i-history"/></svg><h2 id="history-title">Detection history</h2><span class="record-count" id="record-count">4</span></div>
-            <table class="history-table">
-              <thead><tr><th scope="col">ID</th><th scope="col">Type</th><th scope="col">Confidence</th></tr></thead>
-              <tbody id="history-rows"></tbody>
-            </table>
-          </section>
+        <aside class="panel live-prediction" aria-labelledby="prediction-title">
+          <div class="panel-title"><svg class="icon"><use href="#i-focus"/></svg><h2 id="prediction-title">Live prediction</h2></div>
+          <p id="camera-summary">Waiting for the camera.</p>
+          <p class="camera-rate">Processing FPS <strong id="camera-processing-fps">—</strong></p>
+          <ol id="camera-detections" class="defect-list"></ol>
+          <a class="action primary-action" href="#analysis">View capture history <svg class="icon"><use href="#i-arrow"/></svg></a>
         </aside>
       </div>
     </section>
 
     <section id="analysis-screen" aria-labelledby="analysis-title" hidden>
-      <div class="screen-heading">
-        <div><h1 id="analysis-title" tabindex="-1">Building analysis</h1><p>North Block <span class="copy-separator">/</span> Structural scan</p></div>
-        <div class="flight-id"><svg class="icon"><use href="#i-cube"/></svg><span>Scan <strong>SCN-014</strong></span></div>
-      </div>
-
-      <div class="work-grid analysis-grid">
-        <section class="panel scan-panel" aria-labelledby="scan-title">
-          <div class="panel-heading">
-            <div class="panel-title"><svg class="icon"><use href="#i-cube"/></svg><h2 id="scan-title">3D building scan</h2></div>
-            <div class="button-group scan-layers" aria-label="Scan display mode">
-              <button type="button" data-layer="points" aria-pressed="true">Point cloud</button>
-              <button type="button" data-layer="mesh" aria-pressed="false">Mesh</button>
-            </div>
-          </div>
-          <div class="scan-stage">
-            <canvas id="scan-canvas" tabindex="0" aria-label="Interactive model of North Block" aria-describedby="scan-instructions">Interactive building scan</canvas>
-            <div id="scan-pins" class="scan-pins" aria-label="Defect locations"></div>
-            <div class="scan-corner"><span class="status-dot"></span> NORTH BLOCK</div>
-            <div class="scan-tools" aria-label="Scan controls">
-              <button type="button" class="icon-button" data-scan-action="zoom-in" aria-label="Zoom in" title="Zoom in"><svg class="icon"><use href="#i-plus"/></svg></button>
-              <button type="button" class="icon-button" data-scan-action="zoom-out" aria-label="Zoom out" title="Zoom out"><svg class="icon"><use href="#i-minus"/></svg></button>
-              <button type="button" class="icon-button" data-scan-action="reset" aria-label="Reset view" title="Reset view"><svg class="icon"><use href="#i-reset"/></svg></button>
-            </div>
-            <div class="scan-stage-footer"><span class="scan-axes"><b></b> East elevation</span><button type="button" class="action scan-pin-toggle" id="toggle-pins" aria-pressed="true"><svg class="icon"><use href="#i-pin"/></svg>Defect pins</button></div>
-          </div>
-          <div class="scan-footer"><span id="scan-instructions">Drag or use arrow keys to rotate. Scroll or use + and − to zoom.</span><span id="scan-count">4 detections</span></div>
-        </section>
-
-        <aside class="panel review-panel" aria-labelledby="review-title">
-          <div class="panel-heading review-heading"><div class="panel-title"><svg class="icon"><use href="#i-focus"/></svg><h2 id="review-title" tabindex="-1">Defect review</h2></div><button type="button" class="icon-button" id="close-review" aria-label="Close defect details" title="Close defect details"><svg class="icon"><use href="#i-close"/></svg></button></div>
-          <div id="review-empty" class="review-empty" hidden><svg class="icon"><use href="#i-pin"/></svg><h3>Select a defect</h3><p>Choose a pin or detection ID to inspect its capture.</p></div>
-          <div id="review-content" class="review-content" hidden>
-            <div class="review-record"><span class="record-id" id="review-id"></span><span class="review-status" id="review-status"></span></div>
-            <h3 id="review-type"></h3>
-            <div class="capture">
-              <svg id="review-capture" viewBox="0 0 1672 941" role="img" aria-label="Defect capture" preserveAspectRatio="xMidYMid slice">
-                <image href="assets/drone-feed.webp" width="1672" height="941"></image>
-                <g id="review-overlays" class="review-overlays"><g id="review-mask-shape"></g><rect id="review-box" vector-effect="non-scaling-stroke"></rect></g>
-              </svg>
-              <span class="capture-label">CAM 01</span>
-            </div>
-            <button type="button" class="action capture-toggle" id="toggle-review-mask" aria-pressed="true"><svg class="icon"><use href="#i-layers"/></svg>Detection overlay</button>
-            <dl class="review-facts"><div><dt>Model confidence</dt><dd id="review-confidence"></dd></div><div><dt>Location</dt><dd id="review-location"></dd></div></dl>
-            <button type="button" class="action reject-action" id="reject-defect"><svg class="icon"><use href="#i-close"/></svg><span>Reject detection</span></button>
-            <p class="review-note" id="review-note">Flags the detection for model review.</p>
-          </div>
-          <div class="review-index" id="review-index" aria-label="Detection IDs"></div>
-        </aside>
-      </div>
+      <div class="screen-heading"><h1 id="analysis-title" tabindex="-1">Building analysis</h1></div>
+      <section class="panel capture-history" aria-labelledby="capture-title">
+        <div class="panel-heading">
+          <div class="panel-title"><svg class="icon"><use href="#i-history"/></svg><h2 id="capture-title">Defect capture history</h2></div>
+          <span id="capture-count" class="record-count" aria-label="Saved captures">0</span>
+        </div>
+        <p id="capture-empty">Loading captures…</p>
+        <p id="capture-status" role="status" hidden></p>
+        <ul id="capture-list" class="capture-list"></ul>
+      </section>
     </section>
 
     <section id="inspect-screen" aria-labelledby="inspect-title" hidden>
@@ -224,8 +155,6 @@
       </div>
     </section>
 
-    <footer class="workspace-footer" id="simulation-footer"><span><span class="status-dot"></span> Demo data</span><span>North Block inspection <span class="copy-separator">/</span> FLT-014</span></footer>
-    <p id="announcement" class="sr-only" role="status"></p>
   </main>
 </body>
 </html>
