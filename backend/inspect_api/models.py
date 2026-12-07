@@ -9,6 +9,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import cv2
 import numpy as np
 import yaml
 
@@ -38,7 +39,7 @@ class YoloDetector:
                              f"task={self.model.task} names={names}")
 
     def __call__(self, rgb: np.ndarray, imgsz: tuple):
-        bgr = np.ascontiguousarray(rgb[..., ::-1])
+        bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
         options = self.options | {"imgsz": imgsz, "device": self.device}
         result = self.model.predict(bgr, **options)[0]
         assert result.orig_shape == bgr.shape[:2]
@@ -150,7 +151,10 @@ def load_service(config: dict) -> Service:
                 segmenter = CnnSegmenter(resolve(seg_cfg["weights"]), resolve(seg_cfg["resolved"]), device)
             else:
                 raise ValueError(f"unknown segmenter '{key}' (expected yolo or cnn)")
-            segmenter(np.full((1, geometry.roi_size, geometry.roi_size, 3), PAD_VALUE, np.uint8))   # warm-up
+            batch_size = 1 if str(device) == "cpu" else geometry.roi_batch
+            batch = np.full((batch_size, geometry.roi_size, geometry.roi_size, 3), PAD_VALUE, np.uint8)
+            for size in range(1, batch_size + 1):
+                segmenter(batch[:size])
             segmenters[key], names[key] = segmenter, seg_cfg.get("name", key)
         except Exception as error:  # noqa: BLE001
             errors[f"segmenter.{key}"] = f"{type(error).__name__}: {error}"

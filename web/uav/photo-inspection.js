@@ -7,6 +7,7 @@ export function mountPhotoInspection(form, {
   const byId = id => document.getElementById(id);
   const svg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
   const input = byId('inspect-image');
+  const presetPicker = byId('inspect-preset');
   const submit = form.querySelector('button[type="submit"]');
   const cancel = byId('inspect-cancel');
   const player = byId('inspect-video');
@@ -26,6 +27,17 @@ export function mountPhotoInspection(form, {
   let activeRequest;
   let videoUrl;
   let selectedFrame;
+  let presetSelected = false;
+
+  presetPicker.addEventListener('change', () => { presetSelected = true; });
+  fetch('/api/v1/health')
+    .then(response => response.json())
+    .then(({default_preset: defaultPreset, presets}) => {
+      if (!presets?.[defaultPreset]) return;
+      for (const option of presetPicker.options) option.disabled = presets[option.value] === false;
+      if (!presetSelected || presetPicker.selectedOptions[0]?.disabled) presetPicker.value = defaultPreset;
+    })
+    .catch(() => {});
 
   function showStatus(message, isError = false) {
     status.hidden = !message;
@@ -106,10 +118,11 @@ export function mountPhotoInspection(form, {
     result.hidden = false;
   }
 
-  async function inspectImage(image, preset, signal) {
+  async function inspectImage(image, preset, signal, {includeImage = true} = {}) {
     const body = new FormData();
     body.set('image', image, image.name ?? 'video-frame.jpg');
     body.set('preset', preset);
+    if (!includeImage) body.set('include_image', 'false');
     const response = await fetch(form.action, {method: 'POST', body, signal});
     if (!response.ok) {
       const problem = await response.json().catch(() => null);
@@ -192,7 +205,7 @@ export function mountPhotoInspection(form, {
         context.drawImage(decoder, 0, 0, canvas.width, canvas.height);
         const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
         if (!image) throw new Error('Could not read the current frame.');
-        const data = await inspectImage(image, preset, signal);
+        const data = await inspectImage(image, preset, signal, {includeImage: false});
         let crackMask;
         if (data.crack_mask) {
           const response = await fetch(data.crack_mask.url, {signal});
@@ -245,7 +258,7 @@ export function mountPhotoInspection(form, {
     if (!file) return;
     clearResult();
     const request = new AbortController();
-    const preset = byId('inspect-preset').value;
+    const preset = presetSelected ? presetPicker.value : '';
     activeRequest = request;
     submit.disabled = true;
     cancel.hidden = !videoUrl;

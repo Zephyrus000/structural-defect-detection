@@ -78,13 +78,13 @@ def decode_image(data: bytes) -> tuple:
         raise InputError(415, "unsupported_media_type", "Chỉ nhận ảnh JPEG hoặc PNG")
     try:
         with Image.open(io.BytesIO(data)) as image:
-            image.load()
-            rgb = ImageOps.exif_transpose(image).convert("RGB")
+            ImageOps.exif_transpose(image, in_place=True)
+            rgb = np.asarray(image if image.mode == "RGB" else image.convert("RGB"), dtype=np.uint8)
     except Image.DecompressionBombError:
         raise InputError(413, "image_too_large", "Ảnh có quá nhiều điểm ảnh") from None
     except Exception:  # truncated or corrupt file
         raise InputError(422, "invalid_image", "Không đọc được ảnh") from None
-    return np.ascontiguousarray(np.asarray(rgb, dtype=np.uint8)), kind
+    return rgb, kind
 
 
 def clean_boxes(xyxy, confidence, class_id, width: int, height: int) -> list:

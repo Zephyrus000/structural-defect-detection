@@ -1,4 +1,5 @@
 import io
+import threading
 
 import pytest
 from conftest import scene
@@ -61,6 +62,37 @@ def test_inspect_contract_and_result_urls(client):
 def test_fast_preset_with_empty_mask(client):
     body = post(client, jpeg(), preset="demo_960_fast").json()
     assert body["crack_mask"] is None and body["detections"][0]["mask_status"] == "empty"
+
+
+def test_client_owned_frame_keeps_geometry_and_mask_without_an_image_asset(client):
+    response = post(client, jpeg(), include_image="false")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["image"] == {"width": 400, "height": 300, "url": None}
+    assert body["detections"][0]["mask_status"] == "available"
+    mask = client.get(body["crack_mask"]["url"])
+    assert mask.status_code == 200
+    assert Image.open(io.BytesIO(mask.content)).size == (400, 300)
+    assert client.get(f"/api/v1/results/{body['request_id']}/image").status_code == 404
+
+
+def test_inference_reuses_the_worker_that_loaded_models(fake_service):
+    worker_ids = []
+    detector = fake_service.detector
+
+    def load(_config):
+        worker_ids.append(threading.get_ident())
+        return fake_service
+
+    def detect(image, size):
+        worker_ids.append(threading.get_ident())
+        return detector(image, size)
+
+    fake_service.detector = detect
+    with TestClient(create_app(CONFIG, load=load)) as client:
+        assert post(client, jpeg()).status_code == 200
+
+    assert len(worker_ids) == 2 and worker_ids[0] == worker_ids[1]
 
 
 def test_configured_roi_geometry_reaches_the_segmenter(fake_service):

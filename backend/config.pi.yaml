@@ -1,0 +1,26 @@
+# Linux CPU IDs as reported by sched_getaffinity. Weights are relative to this file.
+device: cpu
+default_preset: demo_960_fast
+cpu_affinity:
+  detector: 0
+  cnn: 1
+  processing: [2, 3]
+
+roi:
+  size: 512
+  batch: 1
+
+detector:
+  name: yolo11n-det-cubit-int8-960x544
+  weights: models/detector/960x544-int8.onnx
+  input_hw: [544, 960]
+  options:
+    conf: 0.25
+    iou: 0.70
+    max_det: 300
+
+segmenters:
+  cnn:
+    name: cnn-multi-teacher-kd-fp32
+    weights: models/cnn/fp32.onnx
+    resolved: models/cnn/resolved.yaml
