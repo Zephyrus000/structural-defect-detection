@@ -1,0 +1,105 @@
+data:
+  sources:
+  - name: cubit-inseg
+    root: data/CUBIT-InSeg
+    manifest: prepared/crack_v1/manifest.csv
+    weight: 1.0
+    foreground_values:
+    - 255
+    background_values:
+    - 0
+    ignore_values:
+    - 128
+  train_mode: crop
+  size:
+  - 256
+  - 256
+  augment: true
+  mean:
+  - 0.485
+  - 0.456
+  - 0.406
+  std:
+  - 0.229
+  - 0.224
+  - 0.225
+  foreground_crop_probability: 0.35
+  resolution_augmentation:
+    probability: 0.5
+    scale_range:
+    - 0.28
+    - 0.55
+    min_crack_coverage: 0.2
+    long_edges:
+    - 1280
+    - 1920
+model:
+  name: cnn_only
+  cnn: efficient
+  channels:
+  - 8
+  - 16
+  - 24
+  - 32
+  feature_level: 3
+  embed_dim: 32
+  depth: 2
+  heads: 4
+  window_size: 8
+  patch_merging: false
+  decoder_channels: 8
+  dropout: 0.0
+  init_weights: null
+loss:
+  dice_weight: 1.0
+  focal_weight: 1.0
+  focal_alpha: 0.75
+  focal_gamma: 2.0
+  ph:
+    weight: 0.0
+    window_size: 32
+    dimensions:
+    - 0
+    min_persistence: 0.01
+    max_pairs: 64
+    every_n_steps: 1
+    warmup_epochs: 0
+    ignore_policy: skip_window
+    boundary_policy: closed_window
+  cldice_weight: 0.1
+  ecc_weight: 0.0
+training:
+  seed: 42
+  epochs: 100
+  effective_batch: 128
+  optimizer:
+    lr: 0.0003
+    weight_decay: 0.01
+  scheduler: cosine
+  grad_clip: 1.0
+  early_stop_patience: 10
+  distillation:
+    teacher_checkpoint: .cache/runs_3060/cubit-hybrid-cldice-ecc-stride8-crop-e200-b128-m32-w8-20261119-013116/checkpoints/best.pt
+    weight: 0.3
+    temperature: 2.0
+    yolo:
+      cache_dir: .cache/cubit-yolo11n-teacher/distillation-cache-epoch100
+      checkpoint_sha256: cf9a177f49f7470f5348ebbc7cf9ba0c93771436e0344896c2cc69a8ffb97467
+      weight: 0.1
+      min_confidence: 0.7
+evaluation:
+  threshold: 0.5
+  mode: tile
+  overlap: 32
+  topology_window: 64
+  prediction_samples: 4
+runtime:
+  device: cuda:0
+  workers: 4
+  micro_batch: 16
+  amp: true
+  amp_dtype: bfloat16
+  threads: 4
+  gpu_tiles: true
+output:
+  root: .cache/runs_3060

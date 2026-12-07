@@ -225,7 +225,6 @@ data/
 !/src/structural_defect_detection/data/
 .claude/
 artifacts/models/
-backend/models/
 artifacts/runs/
 artifacts/data/
 retrain_needed.txt
