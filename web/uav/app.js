@@ -23,7 +23,7 @@ export class InspectionDashboard {
 
   openInspectionScreen() {
     const route = window.location.hash.slice(1).split('/')[0];
-    const target = ['analysis', 'inspect'].includes(route) ? route : 'live';
+    const target = ['analysis', 'inspect', 'settings'].includes(route) ? route : 'live';
     const didSwitch = this.activeScreen !== target;
     this.activeScreen = target;
     for (const link of document.querySelectorAll('[data-screen]')) {

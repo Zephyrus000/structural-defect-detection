@@ -72,6 +72,12 @@ def create_app(config: dict | None = None, load: Callable | None = None) -> Fast
     if default_preset not in presets:
         raise ValueError(f"unknown default preset {default_preset}")
     affinity = config.get("cpu_affinity")
+    profile = os.environ.get("SDD_RUNTIME_PROFILE", config.get("runtime_profile", "local"))
+    if profile not in {"pi3", "pi4", "pi5", "local"}:
+        raise ValueError(f"unknown runtime profile {profile}")
+    if profile != "local" and config.get("device") != "cpu":
+        raise ValueError("Raspberry Pi profiles require device: cpu")
+    min_confidence = float(config.get("detector", {}).get("options", {}).get("conf", 0.25))
     if affinity is not None:
         if config.get("device") != "cpu" or presets[default_preset].segmenter != "cnn":
             raise ValueError("cpu_affinity requires device: cpu and a CNN default preset")
@@ -117,7 +123,8 @@ def create_app(config: dict | None = None, load: Callable | None = None) -> Fast
         readiness = service.ready_presets()
         ready = readiness[default_preset]
         body = {"status": "ok" if ready else "unavailable", "ready": ready, "default_preset": default_preset,
-                "presets": readiness, "errors": service.errors}
+                "presets": readiness, "errors": service.errors, "runtime_profile": profile,
+                "min_confidence": min_confidence}
         if "cpu_affinity" in state:
             body["cpu_affinity"] = state["cpu_affinity"]
         return JSONResponse(body, status_code=200 if ready else 503)
@@ -126,10 +133,16 @@ def create_app(config: dict | None = None, load: Callable | None = None) -> Fast
     async def inspect(
         image: UploadFile = File(...), preset: str | None = Form(None),
         include_image: bool = Form(True),
+        confidence: float | None = Form(None, ge=0, le=1),
     ):
         preset_name = preset or default_preset
         if preset_name not in presets:
             return error(422, "invalid_preset", f"Preset không hợp lệ: {preset_name}")
+        selected_preset = presets[preset_name]
+        if confidence is not None:
+            if confidence < min_confidence:
+                return error(422, "invalid_confidence", f"Minimum confidence for this detector is {min_confidence:g}")
+            selected_preset = replace(selected_preset, min_confidence=confidence)
         service = state["service"]
         if service is None or not service.ready_presets()[preset_name]:
             return error(503, "model_not_ready", "Model chưa sẵn sàng")
@@ -138,7 +151,7 @@ def create_app(config: dict | None = None, load: Callable | None = None) -> Fast
             return error(413, "payload_too_large", f"Ảnh vượt giới hạn {limit // (1024 * 1024)} MB")
         try:
             inspect_image = partial(
-                run_inspection, service, state["store"], data, presets[preset_name], geometry,
+                run_inspection, service, state["store"], data, selected_preset, geometry,
                 include_image=include_image, inference=state.get("inference"),
             )
             if "processing" in state:

@@ -33,6 +33,25 @@ def test_health_ready(client):
                                                  "demo_fhd_quality": True}
 
 
+def test_confidence_filters_before_segmentation(client):
+    body = post(client, jpeg(), confidence="0.85").json()
+    assert [item["label"] for item in body["detections"]] == ["crack"]
+    assert body["crack_mask"] is not None
+    body = post(client, jpeg(), confidence="0.90").json()
+    assert body["detections"] == [] and body["crack_mask"] is None
+    assert post(client, jpeg(), confidence="0.10").status_code == 422
+    assert post(client, jpeg(), confidence="1.01").status_code == 422
+
+
+def test_runtime_profile_in_health(fake_service, monkeypatch):
+    monkeypatch.setenv("SDD_RUNTIME_PROFILE", "pi5")
+    config = {**CONFIG, "device": "cpu", "detector": {"options": {"conf": 0.4}}}
+    with TestClient(create_app(config, load=lambda _cfg: fake_service)) as client:
+        health = client.get("/api/v1/health").json()
+        assert health["runtime_profile"] == "pi5"
+        assert health["min_confidence"] == 0.4
+
+
 def test_serves_uav_photo_inspection(client):
     page = client.get("/uav/", follow_redirects=False)
     assert page.status_code == 200

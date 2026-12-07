@@ -50,6 +50,7 @@ class Preset:
     detector_hw: tuple
     segmenter: str          # key in the service's segmenters ("yolo" or "cnn")
     mask_threshold: float   # applied after resizing the ROI map back to the crop
+    min_confidence: float = 0.0
 
 
 PRESETS = {
@@ -160,7 +161,8 @@ def inspect(
     height, width = rgb.shape[:2]
     started = time.perf_counter()
     raw = detector(rgb, preset.detector_hw)
-    detections = clean_boxes(*raw, width, height)
+    detections = [det for det in clean_boxes(*raw, width, height)
+                  if det["confidence"] >= preset.min_confidence]
     detected = time.perf_counter()
 
     rois = []   # (detection index, crop bounds, letterbox meta, canvas)

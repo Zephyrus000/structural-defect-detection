@@ -1,5 +1,7 @@
+import {applyInspectionSettings, resolveInspectionAssets} from './settings.js?v=settings-1';
+
 const frameEdge = 960;
-const frameIntervalMs = 350;
+const fallbackFramePollMs = 16;
 const frameTimeoutMs = 60000;
 const colors = {crack: '#ffbe5c', spalling: '#ff839a', moisture: '#7fb2ff'};
 
@@ -67,7 +69,7 @@ function drawAnalyzedFrame(canvas, {frame, detections, mask}, showBoxes, showMas
   }
 }
 
-export function mountLiveCamera(screen, onCapture) {
+export function mountLiveCamera(screen, onCapture, getSettings = () => ({origin: location.origin, confidence: ''})) {
   const byId = id => screen.querySelector(`#camera-${id}`);
   const start = byId('start');
   const stop = byId('stop');
@@ -84,9 +86,11 @@ export function mountLiveCamera(screen, onCapture) {
   const masks = screen.querySelector('#toggle-masks');
   const capture = document.createElement('canvas');
   const captureContext = capture.getContext('2d');
+  const useVideoFrames = typeof video.requestVideoFrameCallback === 'function';
   let session;
   let latest;
   let nextFrame;
+  let lastFrameId;
   let processingFpsTimer;
   let processedFrames = 0;
   let lastLabels = '';
@@ -114,13 +118,17 @@ export function mountLiveCamera(screen, onCapture) {
     if (!session) return;
     const current = session;
     session = undefined;
-    clearTimeout(nextFrame);
+    if (nextFrame !== undefined) {
+      if (useVideoFrames) video.cancelVideoFrameCallback(nextFrame);
+      else clearTimeout(nextFrame);
+      nextFrame = undefined;
+    }
     clearInterval(processingFpsTimer);
     current.abort();
     video.srcObject?.getTracks().forEach(track => track.stop());
     video.srcObject = null;
     video.hidden = true;
-    previewEmpty.hidden = !result.hidden;
+    previewEmpty.hidden = false;
     capture.width = 0;
     start.disabled = false;
     stop.disabled = true;
@@ -165,8 +173,6 @@ export function mountLiveCamera(screen, onCapture) {
     latest = {frame, mask, detections: data.detections, capturedAt, id: data.request_id, saved: false};
     redraw();
     result.hidden = false;
-    video.hidden = true;
-    previewEmpty.hidden = true;
     const count = data.detections.length;
     save.disabled = count === 0;
     summary.textContent = `${count === 0 ? 'No defects' : `${count} ${count === 1 ? 'defect' : 'defects'}`} · ${Math.round(data.timing_ms.total)} ms`;
@@ -208,13 +214,14 @@ export function mountLiveCamera(screen, onCapture) {
     body.set('image', image, 'camera-frame.jpg');
     body.set('include_image', 'false');
     const signal = AbortSignal.any([current.signal, AbortSignal.timeout(frameTimeoutMs)]);
-    const response = await fetch(screen.dataset.endpoint, {method: 'POST', body, signal});
+    const endpoint = applyInspectionSettings(body, screen.dataset.endpoint, getSettings());
+    const response = await fetch(endpoint, {method: 'POST', body, signal});
     if (!response.ok) {
       const problem = await response.json().catch(() => null);
       signal.throwIfAborted();
       throw new Error(problem?.error?.message ?? `Camera inspection failed (HTTP ${response.status}).`);
     }
-    const data = await response.json();
+    const data = resolveInspectionAssets(await response.json(), endpoint);
     if (data.image.width !== width || data.image.height !== height) {
       throw new Error('The inspection result does not match the captured frame.');
     }
@@ -230,7 +237,21 @@ export function mountLiveCamera(screen, onCapture) {
     }
   }
 
+  function scheduleFrame(current) {
+    nextFrame = useVideoFrames
+      ? video.requestVideoFrameCallback(() => inspectNext(current))
+      : setTimeout(() => inspectNext(current), fallbackFramePollMs);
+  }
+
   async function inspectNext(current) {
+    if (current !== session) return;
+    nextFrame = undefined;
+    const frameId = useVideoFrames ? undefined : video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime;
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || (!useVideoFrames && frameId === lastFrameId)) {
+      scheduleFrame(current);
+      return;
+    }
+    lastFrameId = frameId;
     try {
       await inspectFrame(current);
     } catch (error) {
@@ -241,7 +262,8 @@ export function mountLiveCamera(screen, onCapture) {
       stopCamera(message, true);
       return;
     }
-    if (current === session) nextFrame = setTimeout(() => inspectNext(current), frameIntervalMs);
+    // Arm the next callback only once this frame has finished, so slow inference drops frames instead of queuing them.
+    if (current === session) scheduleFrame(current);
   }
 
   async function startCamera() {
@@ -277,6 +299,7 @@ export function mountLiveCamera(screen, onCapture) {
       }
       video.hidden = false;
       previewEmpty.hidden = true;
+      lastFrameId = undefined;
       processedFrames = 0;
       let measuredAt = performance.now();
       processingFpsTimer = setInterval(() => {
@@ -286,7 +309,7 @@ export function mountLiveCamera(screen, onCapture) {
         measuredAt = now;
       }, 1000);
       showStatus('Inspecting camera frames…');
-      inspectNext(current);
+      scheduleFrame(current);
     } catch (error) {
       if (current === session) stopCamera(cameraError(error), true);
     }

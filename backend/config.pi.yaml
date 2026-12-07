@@ -1,5 +1,6 @@
 # Linux CPU IDs as reported by sched_getaffinity. Weights are relative to this file.
 device: cpu
+runtime_profile: pi3
 default_preset: demo_960_fast
 cpu_affinity:
   detector: 0

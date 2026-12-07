@@ -6,8 +6,8 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#10141d">
   <title>AeroInspect — Live inspection</title>
-  <link rel="stylesheet" href="styles.css?v=webcam-3">
-  <script type="module" src="main.js?v=webcam-3"></script>
+  <link rel="stylesheet" href="styles.css?v=settings-1">
+  <script type="module" src="main.js?v=settings-1"></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -48,6 +48,7 @@
         <a href="#live" data-screen="live" aria-current="page"><svg class="icon"><use href="#i-video"/></svg>Live inspection</a>
         <a href="#analysis" data-screen="analysis"><svg class="icon"><use href="#i-cube"/></svg>Building analysis</a>
         <a href="#inspect" data-screen="inspect"><svg class="icon"><use href="#i-image"/></svg>Inspect media</a>
+        <a href="#settings" data-screen="settings">Settings</a>
       </nav>
     </div>
   </header>
@@ -59,17 +60,12 @@
         <section class="panel camera-panel" aria-labelledby="camera-title">
           <div class="panel-heading">
             <div class="panel-title"><svg class="icon"><use href="#i-video"/></svg><h2 id="camera-title">Computer camera</h2></div>
-            <div class="button-group camera-toggles" aria-label="Camera overlays">
-              <button id="toggle-boxes" type="button" aria-controls="camera-result" aria-pressed="true">Boxes</button>
-              <button id="toggle-masks" type="button" aria-controls="camera-result" aria-pressed="true">Mask</button>
-            </div>
           </div>
           <div class="camera-stage">
             <div id="camera-preview-empty" class="camera-placeholder">
               <svg class="icon"><use href="#i-video"/></svg><span>Camera is off</span>
             </div>
             <video id="camera-preview" muted playsinline aria-label="Camera preview" hidden></video>
-            <canvas id="camera-result" role="img" aria-label="Latest inspected camera frame" hidden></canvas>
           </div>
           <div class="camera-controls">
             <button class="action primary-action" id="camera-start" type="button">Start camera</button>
@@ -80,9 +76,16 @@
           <p id="camera-status" class="camera-status" role="status">Start the camera and allow access when prompted.</p>
         </section>
         <aside class="panel live-prediction" aria-labelledby="prediction-title">
-          <div class="panel-title"><svg class="icon"><use href="#i-focus"/></svg><h2 id="prediction-title">Live prediction</h2></div>
+          <div class="prediction-heading">
+            <div class="panel-title"><svg class="icon"><use href="#i-focus"/></svg><h2 id="prediction-title">Live prediction</h2></div>
+            <div class="button-group" role="group" aria-label="Prediction overlays">
+              <button id="toggle-boxes" type="button" aria-controls="camera-result" aria-pressed="true">Boxes</button>
+              <button id="toggle-masks" type="button" aria-controls="camera-result" aria-pressed="true">Mask</button>
+            </div>
+          </div>
           <p id="camera-summary">Waiting for the camera.</p>
           <p class="camera-rate">Processing FPS <strong id="camera-processing-fps">—</strong></p>
+          <canvas id="camera-result" role="img" aria-label="Latest inspected camera frame" hidden></canvas>
           <ol id="camera-detections" class="defect-list"></ol>
           <a class="action primary-action" href="#analysis">View capture history <svg class="icon"><use href="#i-arrow"/></svg></a>
         </aside>
@@ -106,13 +109,7 @@
       <div class="screen-heading"><h1 id="inspect-title" tabindex="-1">Inspect media</h1></div>
       <form class="panel inspect-form" id="inspect-form" action="/api/v1/inspect" data-max-frames="60" data-max-frame-edge="1920" method="post" enctype="multipart/form-data">
         <label for="inspect-image">Photo or video (JPEG, PNG, MP4, WebM)<input id="inspect-image" name="image" type="file" accept="image/jpeg,image/png,video/mp4,video/webm,.jpg,.jpeg,.png,.mp4,.webm" required></label>
-        <label for="inspect-preset">Model preset
-          <select id="inspect-preset" name="preset">
-            <option value="demo_960_quality">960 · Quality</option>
-            <option value="demo_960_fast">960 · Fast</option>
-            <option value="demo_fhd_quality">Full HD · Quality</option>
-          </select>
-        </label>
+        <a class="action" href="#settings">Inspection settings</a>
         <button class="action primary-action" type="submit">Run inspection</button>
         <button class="action" id="inspect-cancel" type="button" hidden>Cancel inspection</button>
       </form>
@@ -155,6 +152,33 @@
       </div>
     </section>
 
+    <section id="settings-screen" aria-labelledby="settings-title" hidden>
+      <div class="screen-heading"><h1 id="settings-title" tabindex="-1">Settings</h1></div>
+      <form id="settings-form" class="panel inspect-form settings-form">
+        <label>Runtime profile
+          <select name="profile" required>
+            <option value="" disabled selected>Select a runtime profile</option>
+            <option value="pi3">Pi 3</option>
+            <option value="pi4">Pi 4</option>
+            <option value="pi5">Pi 5</option>
+            <option value="local">Local</option>
+          </select>
+        </label>
+        <label>Backend URL
+          <input type="url" name="backend" placeholder="Current origin" aria-describedby="settings-backend-help">
+          <span id="settings-backend-help">Leave blank to use the server hosting this page.</span>
+        </label>
+        <label>Model preset
+          <select name="preset" disabled><option value="">Backend default</option></select>
+        </label>
+        <label>Minimum detection confidence
+          <input type="number" name="confidence" min="0" max="1" step="any" aria-describedby="settings-confidence-help">
+          <span id="settings-confidence-help">Leave blank to use the detector default.</span>
+        </label>
+        <p id="settings-status" role="status"></p>
+        <button class="action primary-action" type="submit" disabled>Save settings</button>
+      </form>
+    </section>
   </main>
 </body>
 </html>
