@@ -3,36 +3,36 @@
     "epoch": 0,
     "optimizer_steps": 1,
     "training": {
-      "total": 0.9389655590057373,
-      "dice": 0.8844914436340332,
+      "total": 0.9389655292034149,
+      "dice": 0.8844914138317108,
       "focal": 0.04501615837216377,
-      "ph": 0.18915891647338867,
+      "ph": 0.18915893882513046,
       "samples": 2,
       "ignored_samples": 0,
-      "ph_seconds": 0.09024731600004543,
+      "ph_seconds": 0.08163320299999555,
       "ph_terms": 72,
       "ph_skipped_windows": 0,
       "ph_truncated_pairs": 0
     },
     "validation_dice": 0.3147992137040157,
-    "seconds": 0.27834345000007943
+    "seconds": 0.23692864599999552
   },
   {
     "epoch": 1,
     "optimizer_steps": 2,
     "training": {
-      "total": 0.8970386683940887,
-      "dice": 0.8520050644874573,
-      "focal": 0.03686327300965786,
-      "ph": 0.16340715438127518,
+      "total": 0.8970386385917664,
+      "dice": 0.8520050346851349,
+      "focal": 0.03686326555907726,
+      "ph": 0.1634071320295334,
       "samples": 2,
       "ignored_samples": 0,
-      "ph_seconds": 0.08959966899999472,
+      "ph_seconds": 0.08169579100000135,
       "ph_terms": 72,
       "ph_skipped_windows": 0,
       "ph_truncated_pairs": 0
     },
     "validation_dice": 0.2685671417854464,
-    "seconds": 0.25040121300003193
+    "seconds": 0.2107573469999977
   }
 ]
