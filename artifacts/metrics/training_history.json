@@ -9,13 +9,13 @@
       "ph": 0.18915893137454987,
       "samples": 2,
       "ignored_samples": 0,
-      "ph_seconds": 0.050079316999998014,
+      "ph_seconds": 0.06925228900001912,
       "ph_terms": 72,
       "ph_skipped_windows": 0,
       "ph_truncated_pairs": 0
     },
     "validation_dice": 0.3147992137040157,
-    "seconds": 0.15401798799999256
+    "seconds": 0.2159064820000367
   },
   {
     "epoch": 1,
@@ -27,12 +27,12 @@
       "ph": 0.16340713948011398,
       "samples": 2,
       "ignored_samples": 0,
-      "ph_seconds": 0.05044037199999707,
+      "ph_seconds": 0.06887814300000628,
       "ph_terms": 72,
       "ph_skipped_windows": 0,
       "ph_truncated_pairs": 0
     },
     "validation_dice": 0.2685671417854464,
-    "seconds": 0.1321276609999984
+    "seconds": 0.1923273429999881
   }
 ]
