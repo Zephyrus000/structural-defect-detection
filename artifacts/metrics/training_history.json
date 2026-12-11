@@ -3,36 +3,36 @@
     "epoch": 0,
     "optimizer_steps": 1,
     "training": {
-      "total": 0.9389655292034149,
-      "dice": 0.8844914138317108,
-      "focal": 0.045016154646873474,
-      "ph": 0.18915893137454987,
+      "total": 0.9389655590057373,
+      "dice": 0.8844914436340332,
+      "focal": 0.04501615837216377,
+      "ph": 0.18915891647338867,
       "samples": 2,
       "ignored_samples": 0,
-      "ph_seconds": 0.06925228900001912,
+      "ph_seconds": 0.09039931099998455,
       "ph_terms": 72,
       "ph_skipped_windows": 0,
       "ph_truncated_pairs": 0
     },
     "validation_dice": 0.3147992137040157,
-    "seconds": 0.2159064820000367
+    "seconds": 0.28427781899999616
   },
   {
     "epoch": 1,
     "optimizer_steps": 2,
     "training": {
-      "total": 0.897038608789444,
-      "dice": 0.8520050048828125,
-      "focal": 0.03686326555907726,
-      "ph": 0.16340713948011398,
+      "total": 0.8970386683940887,
+      "dice": 0.8520050644874573,
+      "focal": 0.03686327300965786,
+      "ph": 0.16340715438127518,
       "samples": 2,
       "ignored_samples": 0,
-      "ph_seconds": 0.06887814300000628,
+      "ph_seconds": 0.09023956200000782,
       "ph_terms": 72,
       "ph_skipped_windows": 0,
       "ph_truncated_pairs": 0
     },
     "validation_dice": 0.2685671417854464,
-    "seconds": 0.1923273429999881
+    "seconds": 0.2528003000000041
   }
 ]
