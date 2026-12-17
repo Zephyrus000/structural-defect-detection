@@ -1,13 +1,13 @@
 {
-  "timestamp": "2026-12-16T20:57:47.827526+00:00",
+  "timestamp": "2026-12-17T05:28:47.287762+00:00",
   "model_type": "hybrid",
-  "model_version": "v-a450ab5eca79",
+  "model_version": "v-c569cc70d4e1",
   "data_version": "v-d2f21aa3847c",
   "config": "studio7_smoke.yaml",
   "epochs": 2,
   "checkpoint_size_kb": 7269.44,
   "metrics": {
-    "final_train_loss": 0.8970386385917664,
+    "final_train_loss": 0.897038608789444,
     "best_val_dice": 0.3147992137040157,
     "best_val_iou": 0.18680219963339442,
     "precision": 0.6066017316017316,
