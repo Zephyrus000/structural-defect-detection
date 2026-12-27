@@ -1,7 +1,7 @@
 {
-  "timestamp": "2026-12-26T17:35:10.964549+00:00",
+  "timestamp": "2026-12-27T05:15:55.637765+00:00",
   "model_type": "hybrid",
-  "model_version": "v-42f97b913916",
+  "model_version": "v-cd45688941e0",
   "data_version": "v-d2f21aa3847c",
   "config": "studio7_smoke.yaml",
   "epochs": 2,
